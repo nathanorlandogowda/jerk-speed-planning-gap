@@ -36,8 +36,8 @@
 \newcommand{\trel}{t_{\mathrm{rel}}}
 \newcommand{\ustar}{u_*}
 
-\title{\textbf{Non-Exactness, Phase Structure, and Certified Global Resolution\\
-of the Convex Relaxation for Jerk-Limited Time-Optimal Speed Planning}}
+\title{\textbf{Counterexample, Exactness Regimes, and Disjunctive SOCP Branching\\
+for Jerk-Limited Time-Optimal Speed Planning}}
 
 \author{Nathan Orlando Gowda\\[4pt]
 \small Digital Business Study Program, Faculty of Economics and Business\\[-2pt]
@@ -54,7 +54,7 @@ We resolve the open exactness conjecture of Consolini and Locatelli (\emph{Autom
 
 Second, we explain why over $3{,}000$ random experiments in the original work observed zero failures by characterizing the phase structure in terms of the dimensionless mesh-jerk-to-acceleration ratio $\kappa_i = h J / (A \sqrt{w_i^{\max}})$. Removing the technical assumption $\rho(h) > 0$ from Propositions~5.1--5.2, we prove unconditional exactness in the coarse-mesh regime $\kappa_i \ge 2$ for all $i$. At the opposite boundary $\kappa = 1$, an exact polynomial factorization establishes a strict midpoint-Jensen barrier ruling out single-valley ramp instability for all $\kappa \le 1$, whereas every $\kappa \in (1, 2)$ admits non-exact instances for sufficiently long ramps. In the continuous-time limit $h \to 0$, we derive an exact adjoint Wronskian conservation law $W(s) = (1-\lambda(s))w''(s) - (1-\lambda)'(s)w'(s) = \mathrm{const}$ along maximum-jerk arcs, showing why the relaxation exhibits a non-monotonic re-entrant phase diagram under mesh refinement: exact for coarse meshes ($\kappa \ge 2$), non-exact in the intermediate band $\kappa \in (1, 2)$, and exact again as $h \to 0$.
 
-Finally, we turn the algebraic mechanism of the counterexample into a certified global optimization remedy: a disjunctive two-SOCP branching rule that eliminates positive-jerk violations at active valleys and certifies the true global nonconvex optimum $F^*$ using pure convex subproblems. All algebraic theorems and the complete $77$-point relaxation-gap certificate are additionally machine-checked in Lean~4, with independent numerical verification in Python.
+Finally, we turn the algebraic mechanism of the counterexample into a disjunctive two-SOCP branching rule that eliminates positive-jerk violations at active valleys and certifies the true global nonconvex optimum $F^*$ using pure convex subproblems. All algebraic theorems and the complete $77$-point relaxation-gap certificate are additionally machine-checked in Lean~4, with independent numerical verification in Python.
 \end{abstract}
 
 \medskip
@@ -77,10 +77,10 @@ This paper settles Conjecture~4.1 in the negative, establishes the exact dimensi
 \begin{enumerate}[leftmargin=*, itemsep=3pt]
   \item \textbf{Certified Disproof of Conjecture~4.1 (Theorem~\ref{thm:disproof}).} On an explicit $77$-point symmetric rational profile with $h = 1$, $A = 1$, $J = 9/5$, and constant ceiling $\wmax = \wrel$, the convex relaxation \eqref{eq:relax} has a strictly lower optimal value than the nonconvex problem \eqref{eq:nonconvex} for both $\rho = 0$ and every regularization $\rho \in [0, 1/250]$. By an elementary algebraic argument requiring no numerical solver, we prove $F^* - G^* > 1/500$ for all $\rho \in [0, 1/250]$ and $F^* - G^* \ge 0.00489718$ at $\rho = 0$ (exact value $F^* - G^* = 0.00493122$).
   \item \textbf{Unbounded Absolute Gap and Minimal Dimension (Theorem~\ref{thm:tiling}).} Tiling the valley unit $P$ times ($n = 37 P + 40$, with no interior zeros) produces an exactly additive relaxation gap $F_P^* - G_P^* = P \cdot 0.00493122 \to \infty$ with strictly positive asymptotic relative gap $0.03555\%$. For a single unconstrained valley ($w_i^{\max} = M$ away from the center), non-exactness already occurs at $n = 43$ ($A = 1, J = 99/50$), matching the theoretical ramp-length threshold $m_{\min} = 10$.
-  \item \textbf{Exactness for $\rho = 0$ and Coarse-Mesh Exactness (Theorem~\ref{thm:coarse}).} Using a minimal-index dual argument, we eliminate the artificial regularization $\rho(h) > 0$ from Consolini and Locatelli's Propositions~5.1--5.2 and prove that whenever $\kappa_i := h J / (A \sqrt{w_i^{\max}}) \ge 2$ for every interior point with $w_i^{\max} > 0$, the relaxation is unconditionally exact for every $\rho \ge 0$.
+  \item \textbf{Exactness for $\rho = 0$ and Coarse-Mesh Exactness (Theorem~\ref{thm:coarse}).} Using a minimal-index dual argument, we eliminate the artificial regularization $\rho(h) > 0$ from Consolini and Locatelli's Propositions~5.1--5.2 and prove that whenever $\kappa_i := h J / (A \sqrt{w_i^{\max}}) \ge 2$ for every interior point with $w_i^{\max} > 0$, the relaxation is exact for every $\rho \ge 0$.
   \item \textbf{Critical Window $\kappa \in (1, 2)$ and Midpoint-Jensen Barrier (Theorem~\ref{thm:window}).} An exact sixth-degree polynomial factorization proves that at $\kappa \le 1$, the single-valley ramp gain is strictly bounded by $1 - \sqrt{\epsilon/(\epsilon + m h A)} < 1$ for every $m \ge 1$ and $A, h, \epsilon > 0$, ruling out single-valley ramp instability. Conversely, every $\kappa \in (1, 2)$ triggers a strict relaxation gap for sufficiently small $h A / \epsilon$ and long ramps. This explains why $3{,}000$ uniform random tests missed the instability.
   \item \textbf{Continuous-Time Adjoint Wronskian Law (Theorem~\ref{thm:wronskian}).} Along any continuous-time maximum-jerk arc $w'' = J/\sqrt{w}$, both $w'(s)$ and $1 - \lambda(s)$ satisfy the identical linear second-order ODE $y'' + \frac{J}{2 w^{3/2}} y = 0$, conserving the Wronskian $W(s) = (1 - \lambda)w'' - (1 - \lambda)'w'$. Matching to an acceleration ramp yields $1 - \lambda(s_0) = \sqrt{w(s_0)/w_{\mathrm{peak}}} > 0$, explaining why mesh refinement $h \to 0$ restores exactness after passing through the non-exact band $\kappa \in (1, 2)$.
-  \item \textbf{Certified Global Resolution via Disjunctive Two-SOCP Branching (Theorem~\ref{thm:branching}).} Exploiting the convexity of $u \mapsto (2+\rho)u + h^2 J/\sqrt{u}$, we show that any active positive-jerk violation at a valley $i$ is completely eliminated by branching into two pure SOCPs ($w_i \le (h J/(2A))^2$ versus $w_{i-1} + w_{i+1} \le M_i$), certifying the true global nonconvex optimum $F^*$ without relying on heuristic local solvers.
+  \item \textbf{Disjunctive Two-SOCP Branching (Theorem~\ref{thm:branching}).} Exploiting the convexity of $u \mapsto (2+\rho)u + h^2 J/\sqrt{u}$, we show that any active positive-jerk violation at a valley $i$ is completely eliminated by branching into two pure SOCPs ($w_i \le (h J/(2A))^2$ versus $w_{i-1} + w_{i+1} \le M_i$), certifying the true global nonconvex optimum $F^*$ without relying on heuristic local solvers.
 \end{enumerate}
 
 All structural theorems and the full $77$-point gap proof are formalized in standalone Lean~4 scripts (\texttt{lean/ExactnessRegimes.lean} and \texttt{lean/RelaxationGapCertificate.lean}), complemented by an independent Python verification suite (\texttt{code/verify\_jerk\_gap.py}).
@@ -265,7 +265,7 @@ Since $(152/675)^2 \cdot 18 = 415{,}872 / 455{,}625 < 1$, we obtain $|\Delta(\wr
 Thus $(\wrel, \trel)$ is feasible for \eqref{eq:relax} and strictly violates positive jerk at $i = 38$.
 
 \medskip
-\noindent\textbf{Part (ii): Universal lower bound on $f(w) - g(\trel)$.}
+\noindent\textbf{Part (ii): Lower bound on $f(w) - g(\trel)$.}
 Let $w$ be any feasible solution of the nonconvex problem \eqref{eq:nonconvex}. Decompose the objective difference into outer indices $I_{\mathrm{out}} := \{1,\dots,21\} \cup \{55,\dots,75\}$, the central valley $i = 38$, and the $16$ symmetric ramp pairs $(38 - k, 38 + k)$ for $k = 1, \dots, 16$:
 \begin{align*}
   f(w) - g(\trel)
@@ -345,7 +345,7 @@ For (a), because every junction between adjacent units consists of two consecuti
 
 We now determine \emph{when} the relaxation is exact, explaining both why thousands of random tests in \cite{ConsoliniLocatelli2024} saw zero failures and how mesh refinement $h \to 0$ behaves.
 
-\subsection{Eliminating $\rho(h) > 0$ and Unconditional Coarse-Mesh Exactness}
+\subsection{Eliminating $\rho(h) > 0$ and Coarse-Mesh Exactness}
 
 In \cite[Sections~4--6]{ConsoliniLocatelli2024}, Consolini and Locatelli introduced a strictly positive perturbation $\rho(h) > 0$ solely to obtain strict inequalities in their proofs of Propositions~5.1, 5.2, and~6.2. A three-line minimal-index refinement of their dual analysis removes this hypothesis entirely and yields a clean sufficient condition for exactness.
 
@@ -358,7 +358,7 @@ Consider \eqref{eq:nonconvex} and \eqref{eq:relax} for any $\rho \ge 0$ (includi
   \begin{equation}\label{eq:coarse_cond}
     \kappa_i = \frac{h J}{A \sqrt{w_i^{\max}}} \ge 2 \qquad \forall\, i \in \{2, \dots, n-1\},
   \end{equation}
-  then the convex relaxation \eqref{eq:relax} is unconditionally exact ($G^* = F^*$).
+  then the convex relaxation \eqref{eq:relax} is exact ($G^* = F^*$).
 \end{enumerate}
 \end{theorem}
 
@@ -549,7 +549,7 @@ whence $\frac{d G_{\mathrm{side}}}{d\alpha} = \frac{1}{J}\frac{dz_1}{d\alpha} = 
 
 Theorem~\ref{thm:wronskian} explains the exact mechanism of the discrete-vs-continuous dichotomy: in continuous time, $\lambda$ must vary continuously and the ramp integral strictly undershoots $1/(A\sqrt{w_1})$, forcing $\lambda(s_0) < 1$. On a discrete grid with $\kappa \in (1, 2)$, however, $\lambda_r = 1$ can drop to $\lambda_{r-1} = 0$ across a single mesh interval $h$, and the discrete Riemann sum of $w^{-3/2}$ can exceed the single-step flux $1/(h J)$.
 
-\section{Certified Global Resolution via Disjunctive Two-SOCP Branching}
+\section{Disjunctive Two-SOCP Branching}
 
 In \cite[Section~4.1]{ConsoliniLocatelli2024}, whenever the convex relaxation \eqref{eq:relax} produces an infeasible solution $w^*$, the proposed fallback (Step~3) invokes a generic local nonconvex solver (IPOPT) initialized at $w^*$, which provides an upper bound $f(\hat{w})$ but cannot certify global optimality. We now show that the convexity structure underlying Lemma~\ref{lem:valley} yields an \emph{exact} convex branching step that eliminates the violation at an active valley $i$ using two pure SOCPs.
 
@@ -593,7 +593,7 @@ Applying Theorem~\ref{thm:branching} to our $77$-point counterexample \eqref{eq:
 
 \begin{table}[t]
 \centering
-\caption{Certified global resolution of the $77$-point counterexample \eqref{eq:wrel} ($h = 1, A = 1, J = 9/5$) via the disjunctive two-SOCP branching of Theorem~\ref{thm:branching} across $\rho \in [0, 1/250]$. Branch~1 enforces $w_{38} \le 0.81$ and Branch~2 enforces $w_{37} + w_{39} \le \psi(1)$; both return feasible solutions of \eqref{eq:nonconvex} ($\max \text{viol.} < 10^{-9}$), certifying $F^* = \min(G_{\mathrm{B1}}, G_{\mathrm{B2}})$.}
+\caption{Disjunctive two-SOCP branching on the $77$-point counterexample \eqref{eq:wrel} ($h = 1, A = 1, J = 9/5$) via the disjunctive two-SOCP branching of Theorem~\ref{thm:branching} across $\rho \in [0, 1/250]$. Branch~1 enforces $w_{38} \le 0.81$ and Branch~2 enforces $w_{37} + w_{39} \le \psi(1)$; both return feasible solutions of \eqref{eq:nonconvex} ($\max \text{viol.} < 10^{-9}$), certifying $F^* = \min(G_{\mathrm{B1}}, G_{\mathrm{B2}})$.}
 \label{tab:branching}
 \small
 \setlength{\tabcolsep}{5pt}
@@ -618,7 +618,11 @@ To ensure complete mathematical certainty alongside reproducible numerical evide
 
 \section{Conclusion}
 
-The SOCP relaxation of Consolini and Locatelli \cite{ConsoliniLocatelli2024} is not universally exact for constant acceleration and jerk bounds: Conjecture~4.1 fails whenever a sharp speed valley is flanked by sufficiently long acceleration-saturated ramps in the dimensionless window $\kappa = h J/(A \sqrt{\epsilon}) \in (1, 2)$. At the same time, our phase analysis vindicates the practical reliability of the relaxation outside this narrow discretization band: it is provably exact whenever $\kappa_i \ge 2$ everywhere, protected at $\kappa \le 1$ by the midpoint-Jensen barrier and continuous-time adjoint Wronskian law, and whenever an active valley violation does occur in the critical band, the disjunctive two-SOCP split of Theorem~\ref{thm:branching} restores certified global optimality purely within second-order cone programming. An interesting open question remaining for future work is whether the continuous-time relaxation of Problem~2.1 is universally exact for arbitrary piecewise-smooth ceilings $\mu^+(s)$, as suggested by Theorem~\ref{thm:wronskian} and our fine-mesh numerical evidence.
+The SOCP relaxation of Consolini and Locatelli \cite{ConsoliniLocatelli2024} is not always exact for constant acceleration and jerk bounds: Conjecture~4.1 fails whenever a sharp speed valley is flanked by sufficiently long acceleration-saturated ramps in the dimensionless window $\kappa = h J/(A \sqrt{\epsilon}) \in (1, 2)$. At the same time, our phase analysis vindicates the practical reliability of the relaxation outside this narrow discretization band: it is provably exact whenever $\kappa_i \ge 2$ everywhere, protected at $\kappa \le 1$ by the midpoint-Jensen barrier and continuous-time adjoint Wronskian law, and whenever an active valley violation does occur in the critical band, the disjunctive two-SOCP split of Theorem~\ref{thm:branching} restores certified global optimality purely within second-order cone programming. An interesting open question remaining for future work is whether the continuous-time relaxation of Problem~2.1 is universally exact for arbitrary piecewise-smooth ceilings $\mu^+(s)$, as suggested by Theorem~\ref{thm:wronskian} and our fine-mesh numerical evidence.
+
+
+\medskip
+\noindent\textbf{Disclosure.} AI tools were used to assist with the computations, verification code, and drafting. The author takes full responsibility for the content.
 
 \begin{thebibliography}{9}
 
