@@ -1,25 +1,22 @@
 {
-  "title": "Non-Exactness, Phase Structure, and Certified Global Resolution of the Convex Relaxation for Jerk-Limited Time-Optimal Speed Planning",
-  "description": "Disproof of Conjecture 4.1 of Consolini and Locatelli (Automatica 169:111864, 2024; arXiv:2310.07583) on the SOCP convex relaxation for jerk-limited time-optimal speed planning, together with exact dimensionless phase characterization (coarse-mesh exactness kappa >= 2, critical non-exact band 1 < kappa < 2, midpoint-Jensen barrier at kappa <= 1, continuous-time adjoint Wronskian conservation law), unbounded periodic gap scaling, certified disjunctive two-SOCP global resolution, Lean 4 formal proofs, and independent Python verification.",
+  "title": "Counterexample, Exactness Regimes, and Disjunctive SOCP Branching for Jerk-Limited Time-Optimal Speed Planning",
+  "description": "A counterexample to Conjecture 4.1 of Consolini and Locatelli (Automatica 169, 111864, 2024; arXiv:2310.07583) on the exactness of the SOCP relaxation for discretized jerk-limited time-optimal speed planning: a 77-point instance whose relaxation gap exceeds 1/500, checked in exact rational arithmetic and in Lean 4. The paper also shows that the relaxation is exact whenever kappa_i >= 2, gives non-exact instances for kappa in (1, 2), shows the gap can be made arbitrarily large, and gives a two-SOCP branching rule that removes one violating valley; several simultaneous valleys require branching on each. This is a preprint and has not been peer reviewed. The Lean 4 files check only the parts listed in the README; the remaining arguments are proved in the paper and tested by computer. AI tools were used to assist with the computations, verification code, and drafting. The author takes full responsibility for the content.",
   "upload_type": "publication",
   "publication_type": "preprint",
   "creators": [
     {
       "name": "Gowda, Nathan Orlando",
-      "affiliation": "Digital Business Study Program, Faculty of Economics and Business, Universitas Padjadjaran, Sumedang, Indonesia",
+      "affiliation": "Universitas Padjadjaran",
       "orcid": "0009-0008-6953-8905"
     }
   ],
+  "license": "MIT",
+  "version": "v1.1",
   "keywords": [
-    "time-optimal speed planning",
+    "speed planning",
     "jerk constraints",
     "convex relaxation",
     "second-order cone programming",
-    "Consolini-Locatelli conjecture",
-    "disjunctive branching",
-    "optimal control",
-    "Lean 4"
-  ],
-  "license": "MIT",
-  "access_right": "open"
+    "counterexample"
+  ]
 }
