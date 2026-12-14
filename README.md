@@ -1,46 +1,35 @@
-# Non-Exactness, Phase Structure, and Certified Global Resolution of the Convex Relaxation for Jerk-Limited Time-Optimal Speed Planning
+# Counterexample and Exactness Regimes for the Convex Relaxation of Jerk-Limited Time-Optimal Speed Planning
 
-This repository contains the manuscript, formal Lean 4 proofs, and reproducible Python verification code accompanying the paper:
+Preprint and verification repository by Nathan Orlando Gowda (Universitas Padjadjaran), addressing Conjecture 4.1 of Consolini and Locatelli (*Automatica* **169**, 111864, 2024; `arXiv:2310.07583`) on the exactness of the SOCP convex relaxation for discretized jerk-limited time-optimal speed planning.
 
-> **Nathan Orlando Gowda**, *Non-Exactness, Phase Structure, and Certified Global Resolution of the Convex Relaxation for Jerk-Limited Time-Optimal Speed Planning* (2026).
+## Verification Status Table
 
-## Overview
+| Result in Paper | Status | Notes on Coverage |
+|---|---|---|
+| **Theorem 3.3** (Counterexample to Conjecture 4.1 on a 77-point rational profile with $F^* - G^* > 1/500$ for all $\rho \in [0, 1/250]$) | PROVEN BY HAND; CHECKED BY COMPUTER; CHECKED IN LEAN 4 | Full feasibility of the relaxed 77-point profile and the algebraic lower bound $F^* - G^* > 1/500$ for all $\rho \in [0, 1/250]$ are verified in `lean/RelaxationGapCertificate.lean` and in exact Python `Fraction` arithmetic + CVXPY/CLARABEL solves. |
+| **Theorem 3.5** (Unbounded additive gap via periodic tiling $n_P = 37P+40$; minimal non-exact instance at $n = 43$) | PROVEN BY HAND; CHECKED BY COMPUTER | Proved analytically and verified numerically with CVXPY/CLARABEL in `code/verify_jerk_gap.py`. Not formalized in Lean. |
+| **Theorem 4.1 & Theorem 4.2** (Two-parameter scaling symmetry and unconditional exactness whenever $\kappa_i = hJ/(A\sqrt{w_i^{\max}}) \ge 2$) | PROVEN BY HAND; CHECKED IN LEAN 4 | Formalized in `lean/ExactnessRegimes.lean`. |
+| **Theorem 4.3** (Degree-6 polynomial midpoint-Jensen barrier ruling out single-valley ramp instability at $\kappa \le 1$; non-exactness for every $\kappa \in (1,2)$) | PROVEN BY HAND; CHECKED IN LEAN 4 (polynomial barrier); CHECKED BY COMPUTER | Polynomial barrier at $\kappa \le 1$ formalized in `lean/ExactnessRegimes.lean`; phase sweep over $\kappa \in (1,2)$ verified in Python. |
+| **Theorem 4.4** (Continuous-time adjoint Wronskian conservation law $W(s) = (1-\lambda)w'' - (1-\lambda)'w' = \text{const}$ as $h\to 0$) | PROVEN BY HAND; CHECKED BY COMPUTER (mesh refinement) | Proved analytically via Pontryagin/KKT stationarity; numerical mesh-refinement behavior checked in Python. Not formalized in Lean. |
+| **Theorem 5.1** (Disjunctive two-SOCP branching eliminating an active violating valley) | PROVEN BY HAND; CHECKED IN LEAN 4 (disjunctive dichotomy); CHECKED BY COMPUTER | Logical dichotomy ($w_i \le (hJ/(2A))^2$ vs. $w_{i-1}+w_{i+1} \le M_i$) formalized in `lean/ExactnessRegimes.lean`; verified on the 77-point instance via CVXPY/CLARABEL. Global exactness across multiple simultaneous violating valleys requires branching on each active valley. |
 
-Consolini and Locatelli (*Automatica* **169**, 111864, 2024; `arXiv:2310.07583`) introduced a second-order cone programming (SOCP) convex relaxation of discretized time-optimal speed planning under constant acceleration ($A$) and jerk ($J$) limits and conjectured (Conjecture 4.1) that the relaxation is always exact.
+## Files
 
-Our main results resolve this conjecture and characterize the surrounding phase structure:
-
-1. **Disproof of Conjecture 4.1 (Theorem 3.3).** On an explicit 77-point rational speed profile ($h = 1$, $A = 1$, $J = 9/5$), the SOCP relaxation strictly violates the positive jerk constraint at the central valley ($\Delta w_{38} = 10/9 > 1$) and achieves a strictly lower optimal value than the nonconvex problem ($G^* = 28.63170299 < F^* = 28.63663421$, gap $+0.00493122 = 0.01722\%$). A purely algebraic certificate establishes $F^* - G^* > 1/500$ for both the unperturbed discretization ($\rho = 0$) and every regularization $\rho \in [0, 1/250]$.
-2. **Unbounded Periodic Gap and Minimal Dimension (Theorem 3.5).** Periodic tiling of $P$ valley units ($n_P = 37 P + 40$) yields an unbounded additive gap $F_P^* - G_P^* = 0.00493122\,P \to \infty$ with asymptotic relative gap $0.03555\%$. For an unconstrained single valley, non-exactness already appears at $n = 43$ ($A = 1$, $J = 99/50$), matching the theoretical ramp-length threshold $m_{\min} = 10$.
-3. **Dimensionless Phase Structure and Continuous-Time Adjoint Wronskian (Theorems 4.1–4.4).** Introducing the scale-invariant mesh-jerk-to-acceleration ratio $\kappa_i = h J / (A \sqrt{w_i^{\max}})$, we remove the $\rho(h) > 0$ regularization from Propositions 5.1–5.2 and prove unconditional exactness whenever $\kappa_i \ge 2$ for all $i$. At $\kappa \le 1$, an exact sixth-degree polynomial factorization gives a strict midpoint-Jensen barrier ruling out single-valley ramp instability, whereas every $\kappa \in (1, 2)$ admits non-exact instances. In the continuous-time limit $h \to 0$, an adjoint Wronskian conservation law $W(s) = (1 - \lambda)w'' - (1 - \lambda)' w' = \mathrm{const}$ explains the re-entrant exactness observed under mesh refinement.
-4. **Certified Global Resolution via Disjunctive Two-SOCP Branching (Theorem 5.1).** Branching an active violating valley into two linear-cut SOCP subproblems ($w_i \le (h J/(2A))^2$ versus $w_{i-1} + w_{i+1} \le M_i$) eliminates the positive-jerk violation in both branches and certifies the global nonconvex optimum $F^*$ without relying on local nonlinear solvers.
-
-## Repository Contents
-
-- `paper/jerk_speed_planning_gap.tex` and `paper/jerk_speed_planning_gap.pdf` — Complete manuscript with self-contained proofs and figures.
-- `lean/ExactnessRegimes.lean` — Standalone Lean 4 formalization of the two-parameter scaling symmetries, the coarse-mesh exactness bound ($\kappa_i \ge 2$), the polynomial midpoint-Jensen barrier at $\kappa \le 1$, and the disjunctive two-SOCP dichotomy.
-- `lean/RelaxationGapCertificate.lean` — Standalone Lean 4 formalization of the 77-point counterexample, certifying full feasibility of the relaxed profile and the strict global gap $F^* - G^* > 1/500$ for all $\rho \in [0, 1/250]$.
-- `code/verify_jerk_gap.py` — Independent Python verification script (exact `fractions.Fraction` audit, CVXPY/CLARABEL SOCP solves, disjunctive two-SOCP global certificates, periodic tiling, and mesh-refinement phase sweep).
+- [`paper/jerk_speed_planning_gap.tex`](paper/jerk_speed_planning_gap.tex) and [`paper/jerk_speed_planning_gap.pdf`](paper/jerk_speed_planning_gap.pdf): Manuscript with proofs and figures.
+- [`lean/ExactnessRegimes.lean`](lean/ExactnessRegimes.lean): Lean 4.36.0 core verification of scaling symmetries, the $\kappa_i \ge 2$ exactness condition, the $\kappa \le 1$ polynomial barrier, and the disjunctive two-SOCP dichotomy.
+- [`lean/RelaxationGapCertificate.lean`](lean/RelaxationGapCertificate.lean): Lean 4.36.0 core verification of the 77-point counterexample and the strict gap $F^* - G^* > 1/500$ for all $\rho \in [0, 1/250]$. The Lean files do **not** formalize the continuous-time $h\to 0$ Wronskian limit (Theorem 4.4), the periodic tiling construction (Theorem 3.5), or the interior-point solver numerics.
+- [`code/verify_jerk_gap.py`](code/verify_jerk_gap.py): Independent Python verification suite (`fractions.Fraction`, `numpy`, `scipy`, `cvxpy`/`CLARABEL`).
 
 ## Reproducing the Verification
-
-### Lean 4
-
-Tested with Lean 4.36.0 (standard library only, no external dependencies):
 
 ```bash
 lean lean/ExactnessRegimes.lean
 lean lean/RelaxationGapCertificate.lean
-```
-
-### Python
-
-Requires `numpy`, `scipy`, and `cvxpy` (with the `CLARABEL` solver):
-
-```bash
 python code/verify_jerk_gap.py
 ```
 
-## License
+## License & Disclosure
 
 Released under the MIT License (see `LICENSE`).
+
+AI tools were used to assist with the computations, verification code, and drafting. The author takes full responsibility for the content.
