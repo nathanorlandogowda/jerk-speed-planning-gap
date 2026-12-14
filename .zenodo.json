@@ -1,0 +1,25 @@
+{
+  "title": "Non-Exactness, Phase Structure, and Certified Global Resolution of the Convex Relaxation for Jerk-Limited Time-Optimal Speed Planning",
+  "description": "Disproof of Conjecture 4.1 of Consolini and Locatelli (Automatica 169:111864, 2024; arXiv:2310.07583) on the SOCP convex relaxation for jerk-limited time-optimal speed planning, together with exact dimensionless phase characterization (coarse-mesh exactness kappa >= 2, critical non-exact band 1 < kappa < 2, midpoint-Jensen barrier at kappa <= 1, continuous-time adjoint Wronskian conservation law), unbounded periodic gap scaling, certified disjunctive two-SOCP global resolution, Lean 4 formal proofs, and independent Python verification.",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "creators": [
+    {
+      "name": "Gowda, Nathan Orlando",
+      "affiliation": "Digital Business Study Program, Faculty of Economics and Business, Universitas Padjadjaran, Sumedang, Indonesia",
+      "orcid": "0009-0008-6953-8905"
+    }
+  ],
+  "keywords": [
+    "time-optimal speed planning",
+    "jerk constraints",
+    "convex relaxation",
+    "second-order cone programming",
+    "Consolini-Locatelli conjecture",
+    "disjunctive branching",
+    "optimal control",
+    "Lean 4"
+  ],
+  "license": "MIT",
+  "access_right": "open"
+}

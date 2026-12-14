@@ -1,0 +1,658 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\wmax}{w^{\max}}
+\newcommand{\wrel}{w_{\mathrm{rel}}}
+\newcommand{\trel}{t_{\mathrm{rel}}}
+\newcommand{\ustar}{u_*}
+
+\title{\textbf{Non-Exactness, Phase Structure, and Certified Global Resolution\\
+of the Convex Relaxation for Jerk-Limited Time-Optimal Speed Planning}}
+
+\author{Nathan Orlando Gowda\\[4pt]
+\small Digital Business Study Program, Faculty of Economics and Business\\[-2pt]
+\small Universitas Padjadjaran, Sumedang, Indonesia\\[-2pt]
+\small \texttt{nathan25002@mail.unpad.ac.id} \quad ORCID: \href{https://orcid.org/0009-0008-6953-8905}{0009-0008-6953-8905}}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We resolve the open exactness conjecture of Consolini and Locatelli (\emph{Automatica}, 2024; \texttt{arXiv:2310.07583}) concerning the second-order cone programming (SOCP) convex relaxation of discretized time-optimal speed planning under constant acceleration and jerk limits. First, we disprove Conjecture~4.1 in full generality---both for the unperturbed discretization ($\rho = 0$) and for all small regularizations $\rho \in [0, 1/250]$---by constructing an explicit $77$-point rational speed ceiling with unit acceleration limit $A = 1$, constant jerk limit $J = 9/5$, and mesh step $h = 1$. Using purely elementary algebra (without invoking numerical solvers), we certify a strict global relaxation gap $F^* - G^* > 1/500$ (actual gap $F^* - G^* = 0.00493122$, or $0.01722\%$, with positive-jerk violation $+1/9$ at the central valley). Periodic tiling of the valley unit yields an unbounded absolute gap $F_P^* - G_P^* = \Omega(P) \to \infty$ with a strictly positive asymptotic relative gap, while a sharp single-valley construction shows that non-exactness already occurs at $n = 43$.
+
+Second, we explain why over $3{,}000$ random experiments in the original work observed zero failures by characterizing the phase structure in terms of the dimensionless mesh-jerk-to-acceleration ratio $\kappa_i = h J / (A \sqrt{w_i^{\max}})$. Removing the technical assumption $\rho(h) > 0$ from Propositions~5.1--5.2, we prove unconditional exactness in the coarse-mesh regime $\kappa_i \ge 2$ for all $i$. At the opposite boundary $\kappa = 1$, an exact polynomial factorization establishes a strict midpoint-Jensen barrier ruling out single-valley ramp instability for all $\kappa \le 1$, whereas every $\kappa \in (1, 2)$ admits non-exact instances for sufficiently long ramps. In the continuous-time limit $h \to 0$, we derive an exact adjoint Wronskian conservation law $W(s) = (1-\lambda(s))w''(s) - (1-\lambda)'(s)w'(s) = \mathrm{const}$ along maximum-jerk arcs, showing why the relaxation exhibits a non-monotonic re-entrant phase diagram under mesh refinement: exact for coarse meshes ($\kappa \ge 2$), non-exact in the intermediate band $\kappa \in (1, 2)$, and exact again as $h \to 0$.
+
+Finally, we turn the algebraic mechanism of the counterexample into a certified global optimization remedy: a disjunctive two-SOCP branching rule that eliminates positive-jerk violations at active valleys and certifies the true global nonconvex optimum $F^*$ using pure convex subproblems. All algebraic theorems and the complete $77$-point relaxation-gap certificate are additionally machine-checked in Lean~4, with independent numerical verification in Python.
+\end{abstract}
+
+\medskip
+\noindent\textbf{Keywords:} Time-optimal speed planning; Jerk constraints; Convex relaxation; Second-order cone programming; Disjunctive branching; Optimal control.
+
+\section{Introduction}
+
+Minimum-time speed planning along a prescribed geometric path subject to bounds on velocity, tangential and lateral acceleration, and tangential jerk is a canonical problem in robotics, autonomous vehicles, and CNC machining \cite{Bobrow1985,Shin1985,Consolini2022}. Under the squared-velocity transformation $w(s) = v(s)^2$ along an arc-length-parameterized curve $\gamma : [0, s_f] \to \R^2$, tangential acceleration and tangential jerk become $\frac{1}{2} w'(s)$ and $\frac{1}{2} w''(s)\sqrt{w(s)}$, respectively. While the velocity, lateral acceleration, and tangential acceleration bounds are linear in $w$, the jerk constraint $|w''(s)\sqrt{w(s)}| \le J$ is intrinsically nonconvex.
+
+In a widely noted paper, Consolini and Locatelli \cite{ConsoliniLocatelli2024} observed that after dividing the discretized jerk constraint by $\sqrt{w_i}$, its right-hand side coincides with the summand $h/\sqrt{w_i}$ of the minimum-time objective. Introducing epigraph variables $t_i \ge \max\{h/\sqrt{w_i},\, |\Delta w_i|\}$ yields a remarkably compact convex relaxation, reformulable as a second-order cone program (SOCP) solvable in fractions of a second for $n = 1000$ grid points. Consolini and Locatelli proved that optimal solutions of the relaxation never violate negative jerk constraints (Proposition~5.1), can violate positive jerk constraints only where $w_i = w_i^{\max}$ (Proposition~5.2), and are exact whenever $w^{\max}$ itself satisfies all positive jerk constraints (Corollary~5.1). After observing zero failures across $3{,}000$ randomized benchmarks with constant $A$ and $J$ (and many additional targeted searches), they formulated the central open problem of their work:
+
+\begin{quote}
+\textbf{Conjecture 4.1 (\cite{ConsoliniLocatelli2024}).} \emph{For constant acceleration and jerk bounds $A, J > 0$, the convex relaxation \eqref{eq:relax} is always exact: its optimal value equals that of the nonconvex speed-planning problem \eqref{eq:nonconvex}, and every optimal solution $(w^*, t^*)$ of \eqref{eq:relax} yields a feasible and optimal solution $w^*$ of \eqref{eq:nonconvex}.}
+\end{quote}
+
+\subsection{Summary of Contributions}
+
+This paper settles Conjecture~4.1 in the negative, establishes the exact dimensionless phase structure separating exactness from failure, explains the behavior of the continuous-time limit, and provides a certified convex branching fix:
+
+\begin{enumerate}[leftmargin=*, itemsep=3pt]
+  \item \textbf{Certified Disproof of Conjecture~4.1 (Theorem~\ref{thm:disproof}).} On an explicit $77$-point symmetric rational profile with $h = 1$, $A = 1$, $J = 9/5$, and constant ceiling $\wmax = \wrel$, the convex relaxation \eqref{eq:relax} has a strictly lower optimal value than the nonconvex problem \eqref{eq:nonconvex} for both $\rho = 0$ and every regularization $\rho \in [0, 1/250]$. By an elementary algebraic argument requiring no numerical solver, we prove $F^* - G^* > 1/500$ for all $\rho \in [0, 1/250]$ and $F^* - G^* \ge 0.00489718$ at $\rho = 0$ (exact value $F^* - G^* = 0.00493122$).
+  \item \textbf{Unbounded Absolute Gap and Minimal Dimension (Theorem~\ref{thm:tiling}).} Tiling the valley unit $P$ times ($n = 37 P + 40$, with no interior zeros) produces an exactly additive relaxation gap $F_P^* - G_P^* = P \cdot 0.00493122 \to \infty$ with strictly positive asymptotic relative gap $0.03555\%$. For a single unconstrained valley ($w_i^{\max} = M$ away from the center), non-exactness already occurs at $n = 43$ ($A = 1, J = 99/50$), matching the theoretical ramp-length threshold $m_{\min} = 10$.
+  \item \textbf{Exactness for $\rho = 0$ and Coarse-Mesh Exactness (Theorem~\ref{thm:coarse}).} Using a minimal-index dual argument, we eliminate the artificial regularization $\rho(h) > 0$ from Consolini and Locatelli's Propositions~5.1--5.2 and prove that whenever $\kappa_i := h J / (A \sqrt{w_i^{\max}}) \ge 2$ for every interior point with $w_i^{\max} > 0$, the relaxation is unconditionally exact for every $\rho \ge 0$.
+  \item \textbf{Critical Window $\kappa \in (1, 2)$ and Midpoint-Jensen Barrier (Theorem~\ref{thm:window}).} An exact sixth-degree polynomial factorization proves that at $\kappa \le 1$, the single-valley ramp gain is strictly bounded by $1 - \sqrt{\epsilon/(\epsilon + m h A)} < 1$ for every $m \ge 1$ and $A, h, \epsilon > 0$, ruling out single-valley ramp instability. Conversely, every $\kappa \in (1, 2)$ triggers a strict relaxation gap for sufficiently small $h A / \epsilon$ and long ramps. This explains why $3{,}000$ uniform random tests missed the instability.
+  \item \textbf{Continuous-Time Adjoint Wronskian Law (Theorem~\ref{thm:wronskian}).} Along any continuous-time maximum-jerk arc $w'' = J/\sqrt{w}$, both $w'(s)$ and $1 - \lambda(s)$ satisfy the identical linear second-order ODE $y'' + \frac{J}{2 w^{3/2}} y = 0$, conserving the Wronskian $W(s) = (1 - \lambda)w'' - (1 - \lambda)'w'$. Matching to an acceleration ramp yields $1 - \lambda(s_0) = \sqrt{w(s_0)/w_{\mathrm{peak}}} > 0$, explaining why mesh refinement $h \to 0$ restores exactness after passing through the non-exact band $\kappa \in (1, 2)$.
+  \item \textbf{Certified Global Resolution via Disjunctive Two-SOCP Branching (Theorem~\ref{thm:branching}).} Exploiting the convexity of $u \mapsto (2+\rho)u + h^2 J/\sqrt{u}$, we show that any active positive-jerk violation at a valley $i$ is completely eliminated by branching into two pure SOCPs ($w_i \le (h J/(2A))^2$ versus $w_{i-1} + w_{i+1} \le M_i$), certifying the true global nonconvex optimum $F^*$ without relying on heuristic local solvers.
+\end{enumerate}
+
+All structural theorems and the full $77$-point gap proof are formalized in standalone Lean~4 scripts (\texttt{lean/ExactnessRegimes.lean} and \texttt{lean/RelaxationGapCertificate.lean}), complemented by an independent Python verification suite (\texttt{code/verify\_jerk\_gap.py}).
+
+\section{Problem Formulation and Scaling Symmetries}
+
+Let $n \ge 3$, mesh size $h > 0$, constant tangential acceleration bound $A > 0$, constant tangential jerk bound $J > 0$, and speed-squared upper bounds $\wmax = (w_1^{\max}, \dots, w_n^{\max}) \in \R_+^n$ with $w_1^{\max} = w_n^{\max} = 0$ and $w_i^{\max} > 0$ for $i \in \{2, \dots, n-1\}$. Following \cite[Sections~2 and~4]{ConsoliniLocatelli2024}, let $\rho \ge 0$ denote the optional regularization parameter ($\rho = 0$ in Problem~2.2 / (10) and $\rho = \rho(h) = o(h^2) > 0$ in Section~4), and define
+\[
+  \Delta w_i := \frac{w_{i-1} - (2 + \rho) w_i + w_{i+1}}{h J}, \qquad i = 2, \dots, n-1.
+\]
+The discretized nonconvex speed-planning problem is
+\begin{equation}\label{eq:nonconvex}
+  F^* := \min_{w \in \R^n} \; f(w) := \sum_{i=2}^{n-1} \frac{h}{\sqrt{w_i}}
+  \quad\text{s.t.}\quad
+  \begin{cases}
+    w_1 = w_n = 0, & \\
+    0 < w_i \le w_i^{\max}, & i = 2, \dots, n-1, \\
+    |w_{i+1} - w_i| \le h A, & i = 1, \dots, n-1, \\
+    |\Delta w_i| \le \dfrac{h}{\sqrt{w_i}}, & i = 2, \dots, n-1.
+  \end{cases}
+\end{equation}
+Replacing the nonconvex constraints $|\Delta w_i| \le h/\sqrt{w_i}$ by epigraph inequalities yields the convex relaxation \cite[(13)]{ConsoliniLocatelli2024}:
+\begin{equation}\label{eq:relax}
+  G^* := \min_{w \in \R^n,\, t \in \R^{n-2}} \; g(t) := \sum_{i=2}^{n-1} t_i
+  \quad\text{s.t.}\quad
+  \begin{cases}
+    w_1 = w_n = 0, & \\
+    0 \le w_i \le w_i^{\max}, & i = 2, \dots, n-1, \\
+    |w_{i+1} - w_i| \le h A, & i = 1, \dots, n-1, \\
+    t_i \ge \Delta w_i,\;\; t_i \ge -\Delta w_i,\;\; t_i \ge \dfrac{h}{\sqrt{w_i}}, & i = 2, \dots, n-1.
+  \end{cases}
+\end{equation}
+Clearly $G^* \le F^*$, and relaxation \eqref{eq:relax} is exact if and only if $G^* = F^*$ (equivalently, an optimal $(w^*, t^*)$ of \eqref{eq:relax} satisfies $t_i^* = h/\sqrt{w_i^*}$ for all $i$). Note that \cite[(10)]{ConsoliniLocatelli2024} inadvertently indexes the acceleration bounds from $i = 2$ rather than $i = 1$; all our counterexamples satisfy $|w_{i+1} - w_i| \le h A$ for every $i = 1, \dots, n-1$, and our lower bounds on $F^*$ never invoke the boundary step $i = 1$, so every theorem below holds identically under both indexing conventions.
+
+\begin{proposition}[Two-Parameter Scaling Invariance]\label{prop:scaling}
+For every $\beta > 0$ and $s > 0$, both \eqref{eq:nonconvex} and \eqref{eq:relax} are invariant under:
+\begin{enumerate}[label=(\alph*), leftmargin=*, itemsep=1pt]
+  \item \emph{Spatial mesh scaling:} $(h, A, J, \wmax, w, t) \mapsto (\beta h,\, \beta^{-1} A,\, \beta^{-2} J,\, \wmax,\, w,\, \beta t)$, multiplying objectives by $\beta$;
+  \item \emph{Velocity-squared scaling:} $(h, A, J, \wmax, w, t) \mapsto (h,\, s^2 A,\, s^3 J,\, s^2 \wmax,\, s^2 w,\, s^{-1} t)$, multiplying objectives by $s^{-1}$.
+\end{enumerate}
+Consequently, the dimensionless ratio
+\begin{equation}\label{eq:kappa}
+  \kappa_i := \frac{h J}{A \sqrt{w_i^{\max}}}
+\end{equation}
+is invariant under both symmetries, and one may normalize $h = 1$ and $\min_{2 \le i \le n-1} w_i^{\max} = 1$ without loss of generality.
+\end{proposition}
+
+\begin{proof}
+Direct substitution checks that $(h' A') = (\beta h)(\beta^{-1} A) = h A$, $(h' J') = \beta^{-1} h J$, and $h' / \sqrt{w_i} = \beta (h/\sqrt{w_i})$ under (a), while $s^2(w_{i+1}-w_i) \le h (s^2 A)$, $s^2(w_{i-1}-(2+\rho)w_i+w_{i+1})/(h s^3 J) = s^{-1} \Delta w_i$, and $h/\sqrt{s^2 w_i} = s^{-1}(h/\sqrt{w_i})$ under (b). Under both transformations, $\kappa_i' = \kappa_i$.
+\end{proof}
+
+\section{Disproof of Conjecture 4.1 via an Explicit Algebraic Certificate}
+
+\subsection{The Ramp--Valley Instability Mechanism}
+
+By Proposition~5.2 of \cite{ConsoliniLocatelli2024}, a relaxed optimum $w^*$ can violate positive jerk only at a local valley $r$ where $w_r^* = w_r^{\max} =: \epsilon$. Normalize $h = 1$ and $\epsilon = 1$, and consider a symmetric profile whose speed-squared rises away from the valley along $m$ acceleration-saturated steps $w_{r \pm k} = x + (k-1) A$ ($k = 1, \dots, m$). At the boundary of nonconvex feasibility, $w_{r-1} - 2 w_r + w_{r+1} = J/\sqrt{1} = J$, forcing $x = 1 + J/2$.
+
+If $J/2 < A$ (i.e., $\kappa = J/A < 2$), the acceleration constraint at the valley is slack, so shifting both $m$-point ramps upward by $+\delta > 0$ while holding $w_r = 1$ fixed remains feasible for \eqref{eq:relax}. This perturbation incurs a first-order jerk-violation cost of $\frac{2}{J}\delta$ at index $r$, while reducing the time objective along the two ramps by
+\[
+  -\frac{d}{d\delta}\left(2 \sum_{k=0}^{m-1} (x + \delta + k A)^{-1/2}\right)\Bigg|_{\delta=0}
+  = \sum_{k=0}^{m-1} \left(1 + \frac{J}{2} + k A\right)^{-3/2} \delta.
+\]
+Whenever this cumulative ramp gain strictly exceeds the valley penalty $2/J$, the relaxation strictly lowers its objective by violating the positive jerk constraint at $r$.
+
+\subsection{Explicit $77$-Point Rational Counterexample}
+
+To obtain a self-contained algebraic disproof that requires no numerical solver to bound the nonconvex optimum $F^*$, we construct a symmetric $77$-point profile ($0$-indexed $i \in \{0, \dots, 76\}$, corresponding to $1$-indexed $i \in \{1, \dots, 77\}$ in \eqref{eq:nonconvex}--\eqref{eq:relax}) with $h = 1$, $A = 1$, $J = 9/5$, and $\wmax := \wrel$:
+\begin{equation}\label{eq:wrel}
+  (\wrel)_i =
+  \begin{cases}
+    i, & 0 \le i \le 17, \\
+    53/3, & i \in \{18, 21\}, \\
+    18, & i \in \{19, 20\}, \\
+    39 - i, & 22 \le i \le 38, \\
+    (\wrel)_{76 - i}, & 39 \le i \le 76.
+  \end{cases}
+\end{equation}
+The profile climbs linearly from $0$ to $17$ at unit slope, rounds a smooth $6$-point discrete parabolic cap of constant second difference $-1/3$ peaking at $18$, descends along a $16$-step unit-slope ramp to the central valley $(\wrel)_{38} = 1$, and mirrors symmetrically back to $(\wrel)_{76} = 0$ (Figure~\ref{fig:profile}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[xscale=0.145, yscale=0.22]
+  % Axes
+  \draw[->, thick] (0,0) -- (78,0) node[right] {\small grid index $i$};
+  \draw[->, thick] (0,0) -- (0,20.5) node[above] {\small $w_i$};
+  % Gridlines
+  \foreach \y in {5,10,15,18} {
+    \draw[gray!25, thin] (0,\y) -- (76,\y);
+    \node[left, font=\scriptsize] at (0,\y) {\y};
+  }
+  \foreach \x in {0,18,38,58,76} {
+    \draw[gray!25, thin] (\x,0) -- (\x,19);
+    \node[below, font=\scriptsize] at (\x,0) {\x};
+  }
+  % Shaded ramp regions
+  \fill[blue!8] (22,0) rectangle (37,18);
+  \fill[blue!8] (39,0) rectangle (54,18);
+  % Profile w_rel = w_max
+  \draw[blue!75!black, very thick]
+    (0,0) -- (17,17) -- (18,17.667) -- (19,18) -- (20,18) -- (21,17.667) -- (22,17) --
+    (38,1) --
+    (54,17) -- (55,17.667) -- (56,18) -- (57,18) -- (58,17.667) -- (59,17) -- (76,0);
+  % Nonconvex optimal profile (dashed red, shifted down by ~0.1 on ramps)
+  \draw[red!75!black, thick, dashed]
+    (22,16.9) -- (37,1.9) -- (38,1) -- (39,1.9) -- (54,16.9);
+  % Valley marker
+  \fill[red!80!black] (38,1) circle (0.55);
+  \node[above, font=\scriptsize, align=center] at (38,2.6) {valley $w_{38}=1$\\$\Delta w_{38}=\frac{10}{9}>1$};
+  % Legend
+  \draw[blue!75!black, very thick] (44,19.8) -- (49,19.8) node[right, black, font=\scriptsize] {$\wrel = \wmax$ (relaxed opt., $G^*=28.6317$)};
+  \draw[red!75!black, thick, dashed] (44,17.9) -- (49,17.9) node[right, black, font=\scriptsize] {nonconvex opt.\ $w^{\mathrm{ncx}}$ ($F^*=28.6366$)};
+  % Labels
+  \node[font=\scriptsize, blue!60!black] at (29.5, 1.8) {16-step ramp};
+  \node[font=\scriptsize, blue!60!black] at (46.5, 1.8) {16-step ramp};
+\end{tikzpicture}
+\caption{The explicit $77$-point rational counterexample \eqref{eq:wrel} with $h = 1$, $A = 1$, $J = 9/5$, and $\wmax = \wrel$. Outside the shaded $16$-step ramps, the two profiles agree; at the central valley $i = 38$, $\wrel$ strictly violates positive jerk ($\Delta w_{38} = 10/9 > 1$), achieving a strictly lower objective than every feasible solution of the nonconvex problem \eqref{eq:nonconvex}.}
+\label{fig:profile}
+\end{figure}
+
+We first record two elementary inequalities needed in the proof.
+
+\begin{lemma}[Pairwise Jensen Inequality for $w \mapsto w^{-1/2}$]\label{lem:jensen}
+For any $a, b, c > 0$ with $a + b \le 2 c$,
+\[
+  \frac{1}{\sqrt{a}} + \frac{1}{\sqrt{b}} \ge \frac{2}{\sqrt{c}}.
+\]
+\end{lemma}
+
+\begin{proof}
+Writing $r_a = a^{-1/2}$ and $r_b = b^{-1/2}$ (so $a = r_a^{-2}$ and $b = r_b^{-2}$), a direct expansion yields the identity
+\[
+  (r_a + r_b)^2 (a + b) - 8 = \frac{(r_a - r_b)^2 (r_a^2 + 4 r_a r_b + r_b^2)}{r_a^2 r_b^2} \ge 0.
+\]
+Hence $(r_a + r_b)^2 (2 c) \ge (r_a + r_b)^2 (a + b) \ge 8$, so $(r_a + r_b)^2 \ge 4/c$ and $r_a + r_b \ge 2/\sqrt{c}$.
+\end{proof}
+
+\begin{lemma}[Valley Convexity Bound]\label{lem:valley}
+Let $\rho \in [0, 1/250]$ and suppose $u \in (0, 1]$ satisfies $r := u^{-1/2} \in [1, 10/9]$. Then
+\[
+  (2 + \rho) u + \frac{9}{5\sqrt{u}} \le (2 + \rho) + \frac{9}{5} \le 2\left(1 + \frac{451}{500}\right).
+\]
+\end{lemma}
+
+\begin{proof}
+Multiplying the first inequality by $5 r^2 > 0$ and substituting $u = r^{-2}$, its difference factors identically as
+\[
+  5 r^2 \left((2 + \rho) + \frac{9}{5} - (2 + \rho) r^{-2} - \frac{9}{5} r\right)
+  = (r - 1)\big(5(2 + \rho)(r + 1) - 9 r^2\big).
+\]
+Since $r \in [1, 10/9]$ and $\rho \ge 0$, we have $r - 1 \ge 0$, $5(2+\rho)(r+1) \ge 10(2) = 20$, and $9 r^2 \le 9 (10/9)^2 = 100/9 < 20$, so the product is nonnegative. Finally, $(2+\rho) + 9/5 \le 2 + 1/250 + 9/5 = 1902/500 = 2(1 + 451/500)$.
+\end{proof}
+
+\begin{theorem}[Disproof of Conjecture 4.1]\label{thm:disproof}
+Consider Problem~\eqref{eq:nonconvex} and its convex relaxation~\eqref{eq:relax} on the $77$-point instance $h = 1$, $A = 1$, $J = 9/5$, and $\wmax = \wrel$ from \eqref{eq:wrel}. Then for every $\rho \in [0, 1/250]$ (in particular for $\rho = 0$):
+\begin{enumerate}[label=(\roman*), leftmargin=*, itemsep=2pt]
+  \item Defining $(\trel)_i = 1/\sqrt{(\wrel)_i}$ for $i \ne 38$ and $(\trel)_{38} = (2 - \rho)/(9/5)$, the pair $(\wrel, \trel)$ is feasible for the convex relaxation \eqref{eq:relax} and strictly violates the positive jerk constraint at $i = 38$, with $\Delta(\wrel)_{38} = (10 - 5\rho)/9 > 1 = 1/\sqrt{(\wrel)_{38}}$.
+  \item Every feasible solution $w$ of the nonconvex problem \eqref{eq:nonconvex} satisfies
+  \begin{equation}\label{eq:gap_bound}
+    f(w) - g(\trel) \ge 1 - \frac{10}{9} + 2 \sum_{k=1}^{16}\!\left(\frac{1}{\sqrt{k + \frac{9}{10} + \frac{\rho}{2}}} - \frac{1}{\sqrt{k + 1}}\right)
+    \ge \frac{967}{450000} > \frac{1}{500}.
+  \end{equation}
+  In particular, $G^* \le g(\trel) < g(\trel) + 1/500 < F^*$, refuting Conjecture~4.1 for both $\rho = 0$ and small $\rho > 0$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\textbf{Part (i): Feasibility and strict violation of $(\wrel, \trel)$.}
+Boundary and box bounds hold by definition of $\wrel$. Adjacent steps satisfy $|(\wrel)_{i+1} - (\wrel)_i| \in \{0, 1/3, 2/3, 1\} \le 1 = A$ for all $0 \le i \le 75$. At every interior index $i \in \{1, \dots, 75\} \setminus \{38\}$, a direct check of \eqref{eq:wrel} shows $(\wrel)_i \le 18$ and second difference
+\[
+  (\wrel)_{i-1} - 2(\wrel)_i + (\wrel)_{i+1} \in \Bigl\{0,\; -\frac{1}{3}\Bigr\}.
+\]
+(Specifically, it equals $-1/3$ at the six cap-transition indices $i \in \{17, \dots, 22\}$ and their symmetric counterparts $\{54, \dots, 59\}$, and $0$ everywhere else.) Consequently, for all $\rho \in [0, 1/250]$ and all $i \ne 38$,
+\[
+  \big|\Delta(\wrel)_i\big|
+  \le \frac{\frac{1}{3} + \frac{1}{250} \cdot 18}{9/5}
+  = \frac{152}{675}.
+\]
+Since $(152/675)^2 \cdot 18 = 415{,}872 / 455{,}625 < 1$, we obtain $|\Delta(\wrel)_i| \le 152/675 < 1/\sqrt{18} \le 1/\sqrt{(\wrel)_i} = (\trel)_i$, verifying all positive jerk, negative jerk, and epigraph constraints at every $i \ne 38$. At $i = 38$, $(\wrel)_{37} = (\wrel)_{39} = 2$ and $(\wrel)_{38} = 1$, so
+\[
+  \Delta(\wrel)_{38} = \frac{2 - (2 + \rho)\cdot 1 + 2}{9/5} = \frac{10 - 5\rho}{9} \ge \frac{10 - 1/50}{9} = \frac{499}{450} > 1 = \frac{1}{\sqrt{(\wrel)_{38}}}.
+\]
+Thus $(\wrel, \trel)$ is feasible for \eqref{eq:relax} and strictly violates positive jerk at $i = 38$.
+
+\medskip
+\noindent\textbf{Part (ii): Universal lower bound on $f(w) - g(\trel)$.}
+Let $w$ be any feasible solution of the nonconvex problem \eqref{eq:nonconvex}. Decompose the objective difference into outer indices $I_{\mathrm{out}} := \{1,\dots,21\} \cup \{55,\dots,75\}$, the central valley $i = 38$, and the $16$ symmetric ramp pairs $(38 - k, 38 + k)$ for $k = 1, \dots, 16$:
+\begin{align*}
+  f(w) - g(\trel)
+  &= \sum_{i \in I_{\mathrm{out}}}\!\left(\frac{1}{\sqrt{w_i}} - \frac{1}{\sqrt{(\wrel)_i}}\right)
+   + \left(\frac{1}{\sqrt{w_{38}}} - (\trel)_{38}\right) \\
+  &\quad + \sum_{k=1}^{16}\!\left(\frac{1}{\sqrt{w_{38-k}}} + \frac{1}{\sqrt{w_{38+k}}} - \frac{2}{\sqrt{k+1}}\right).
+\end{align*}
+For every $i \in I_{\mathrm{out}}$, the box bound $w_i \le w_i^{\max} = (\wrel)_i$ gives $1/\sqrt{w_i} \ge 1/\sqrt{(\wrel)_i}$, so the entire outer sum is nonnegative. Moreover, by induction using $|w_{i+1} - w_i| \le 1$, each ramp pair satisfies
+\begin{equation}\label{eq:ramp_prop}
+  w_{38-k} + w_{38+k} \le (w_{37} + w_{39}) + 2(k - 1), \qquad k = 1, \dots, 16,
+\end{equation}
+and $(\trel)_{38} = (10 - 5\rho)/9 \le 10/9$. Set $r_{38} := 1/\sqrt{w_{38}} \ge 1$ (since $w_{38} \le 1$) and split into two cases.
+
+\smallskip
+\emph{Case 1: $r_{38} \ge 10/9$ (i.e., $w_{38} \le 81/100$).}
+Here $r_{38} - (\trel)_{38} \ge 10/9 - 10/9 = 0$, and the acceleration constraints at $i = 38$ yield $w_{37} + w_{39} \le 2(w_{38} + 1) \le 2(181/100)$. By \eqref{eq:ramp_prop}, for every $k = 1, \dots, 16$, $w_{38-k} + w_{38+k} \le 2(k + 81/100) < 2(k + 1)$, so Lemma~\ref{lem:jensen} shows every ramp-pair difference is nonnegative. For $k = 1$ alone, Lemma~\ref{lem:jensen} gives
+\[
+  \frac{1}{\sqrt{w_{37}}} + \frac{1}{\sqrt{w_{39}}} - \frac{2}{\sqrt{2}}
+  \ge \frac{2}{\sqrt{181/100}} - \frac{2}{\sqrt{2}}
+  > 2\left(\frac{74}{100} - \frac{71}{100}\right) = \frac{6}{100} > \frac{1}{500},
+\]
+since $(74/100)^2(181/100) = 991{,}156/10^6 < 1$ and $(71/100)^2 \cdot 2 = 10{,}082/10^4 > 1$.
+
+\smallskip
+\emph{Case 2: $1 \le r_{38} < 10/9$.}
+Because $w$ is feasible for \eqref{eq:nonconvex}, the positive jerk constraint at $i = 38$ states $w_{37} + w_{39} \le (2 + \rho) w_{38} + \frac{9}{5} r_{38}$. By Lemma~\ref{lem:valley},
+\[
+  w_{37} + w_{39} \le 2\!\left(1 + \frac{9}{10} + \frac{\rho}{2}\right) \le 2\!\left(1 + \frac{451}{500}\right).
+\]
+Combining this with \eqref{eq:ramp_prop} and applying Lemma~\ref{lem:jensen} to each pair $k = 1, \dots, 16$ with $c_k = k + \frac{9}{10} + \frac{\rho}{2} \le k + \frac{451}{500}$, together with $r_{38} - (\trel)_{38} \ge 1 - 10/9 = -1/9$, immediately proves the first inequality in \eqref{eq:gap_bound}.
+
+To verify the second inequality in pure rational arithmetic, bracket each term with common denominator $Q = 10^5$ via integer pairs $(L_k, U_k)$ satisfying $L_k^2(500 k + 451) \le 500 Q^2$ and $Q^2 \le U_k^2(k+1)$, namely:
+\begin{center}
+\small
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$k$ & $(L_k, U_k)$ & $k$ & $(L_k, U_k)$ & $k$ & $(L_k, U_k)$ & $k$ & $(L_k, U_k)$ \\
+\midrule
+1 & $(72509, 70711)$ & 5 & $(41162, 40825)$ & 9  & $(31778, 31623)$ & 13 & $(26820, 26727)$ \\
+2 & $(58701, 57736)$ & 6 & $(38063, 37797)$ & 10 & $(30286, 30152)$ & 14 & $(25904, 25820)$ \\
+3 & $(50623, 50001)$ & 7 & $(35573, 35356)$ & 11 & $(28986, 28868)$ & 15 & $(25076, 25001)$ \\
+4 & $(45166, 44722)$ & 8 & $(33516, 33334)$ & 12 & $(27840, 27736)$ & 16 & $(24323, 24254)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Then $\sum_{k=1}^{16}(L_k - U_k) = 5{,}663$, so
+\[
+  f(w) - g(\trel) \ge -\frac{1}{9} + \frac{2 \cdot 5663}{100000} = \frac{967}{450000} > \frac{900}{450000} = \frac{1}{500}. \qedhere
+\]
+\end{proof}
+
+\begin{remark}[Sharpness of the Algebraic Bound]
+Solving the SOCP \eqref{eq:relax} on \eqref{eq:wrel} at $\rho = 0$ via CLARABEL yields $G^* = 28.63170299 = g(\trel)$ to $11$ digits ($|G^* - g(\trel)| = 1.8 \times 10^{-11}$), showing that $\wrel$ is in fact the \emph{exact} global optimizer of the convex relaxation. Using the certified branching procedure of Theorem~\ref{thm:branching} below, the true global nonconvex optimum is $F^* = 28.63663421$, giving an exact gap $F^* - G^* = 0.00493122$ ($0.01722\%$). Remarkably, the closed-form lower bound \eqref{eq:gap_bound} at $\rho = 0$ evaluates to $0.00489718$, capturing $99.31\%$ of the true gap.
+\end{remark}
+
+\subsection{Unbounded Absolute Gap and Minimal Discretization Size}
+
+\begin{theorem}[Unbounded Periodic Gap and Minimal Single-Valley Counterexample]\label{thm:tiling}
+Fix $h = 1$, $A = 1$, $J = 9/5$, and $\rho \in [0, 1/250]$.
+\begin{enumerate}[label=(\alph*), leftmargin=*, itemsep=2pt]
+  \item \textbf{Unbounded periodic tiling.} For every integer $P \ge 1$, concatenate $P$ copies of the $37$-step cap-to-valley-to-cap unit $(53/3, 17, \dots, 2, 1, 2, \dots, 17, 53/3, 18, 18)$ between the left climb $(0, 1, \dots, 17, 53/3, 18, 18)$ and right descent $(53/3, 17, \dots, 1, 0)$, producing a valid profile of length $n_P = 37 P + 40$ with strictly positive interior speeds. Then
+  \[
+    F_P^* - G_P^* \ge \frac{967}{450000}\, P \xrightarrow{P \to \infty} +\infty,
+    \qquad
+    \liminf_{P \to \infty} \frac{F_P^* - G_P^*}{G_P^*} \ge \frac{967/450000}{g_{\mathrm{unit}}} > 0,
+  \]
+  where at $\rho = 0$ the exact gap is strictly additive: $F_P^* - G_P^* = 0.00493122\, P$ with asymptotic relative gap $0.03555\%$.
+  \item \textbf{Minimal single-valley dimension.} For an unconstrained single valley ($w_1^{\max} = w_n^{\max} = 0$, $w_{(n+1)/2}^{\max} = 1$, $w_i^{\max} = 1000$ elsewhere), non-exactness occurs already at $n = 43$ ($A = 1$, $J = 99/50$, $h = 1$, $\rho = 0$), where $G^* = 19.72286676 < F^* = 19.72287804$ (gap $+1.128 \times 10^{-5}$, valley jerk violation $+0.006894$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (a), because every junction between adjacent units consists of two consecutive peak values $(18, 18)$, the second difference at every non-valley interior index still belongs to $\{0, -1/3\}$ and the $P$ valley blocks of $33$ points each are pairwise disjoint. Applying the proof of Theorem~\ref{thm:disproof} independently to each valley block and discarding the nonnegative outer terms gives $F_P^* - G_P^* \ge P \cdot (967/450000)$, while $g(\trel^{(P)}) = g_{\mathrm{end}} + P \cdot g_{\mathrm{unit}}$ grows linearly in $P$ with $g_{\mathrm{unit}} = 13.871407$. Part (b) follows by direct verification on $n = 43$: the ramp-length inequality $\sum_{k=0}^{m-1}(1 + J/2 + k A)^{-3/2} > 2/J$ (subject to $J < 2 A$) is impossible for $m \le 9$ (maximum ratio $0.99578 < 1$) and first holds at $m = 10$ (maximum ratio $1.02399 > 1$), requiring at least $2(2 m + 1) + 1 = 43$ grid points to climb from $0$ to the ramp top and descend back to the valley on both sides.
+\end{proof}
+
+\section{Exactness Regimes and the Dimensionless Phase Structure}
+
+We now determine \emph{when} the relaxation is exact, explaining both why thousands of random tests in \cite{ConsoliniLocatelli2024} saw zero failures and how mesh refinement $h \to 0$ behaves.
+
+\subsection{Eliminating $\rho(h) > 0$ and Unconditional Coarse-Mesh Exactness}
+
+In \cite[Sections~4--6]{ConsoliniLocatelli2024}, Consolini and Locatelli introduced a strictly positive perturbation $\rho(h) > 0$ solely to obtain strict inequalities in their proofs of Propositions~5.1, 5.2, and~6.2. A three-line minimal-index refinement of their dual analysis removes this hypothesis entirely and yields a clean sufficient condition for exactness.
+
+\begin{theorem}[Unperturbed Dual Regularity and Coarse-Mesh Exactness]\label{thm:coarse}
+Consider \eqref{eq:nonconvex} and \eqref{eq:relax} for any $\rho \ge 0$ (including $\rho = 0$).
+\begin{enumerate}[label=(\alph*), leftmargin=*, itemsep=2pt]
+  \item Every optimal solution $(w^*, t^*)$ of \eqref{eq:relax} satisfies all negative jerk constraints: $-\Delta w_i^* \le h/\sqrt{w_i^*}$ for all $i = 2, \dots, n-1$.
+  \item There exists an optimal solution $(w^*, t^*)$ of \eqref{eq:relax} (in particular, any maximizer of $\sum_i w_i$ over the optimal face) that can violate the $i$-th positive jerk constraint only if $w_i^* = w_i^{\max}$.
+  \item \textbf{Coarse-mesh / high-jerk exactness.} If
+  \begin{equation}\label{eq:coarse_cond}
+    \kappa_i = \frac{h J}{A \sqrt{w_i^{\max}}} \ge 2 \qquad \forall\, i \in \{2, \dots, n-1\},
+  \end{equation}
+  then the convex relaxation \eqref{eq:relax} is unconditionally exact ($G^* = F^*$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $\omega^* = (\lambda^*, \gamma^*, \alpha^*, \beta^*)$ be an optimal solution of the Lagrangian dual \cite[(25)]{ConsoliniLocatelli2024}, with $\lambda_1^* = \gamma_1^* = \lambda_n^* = \gamma_n^* = 0$ and $\lambda_i^* + \gamma_i^* \le 1$. Recall from \cite[Section~6.2]{ConsoliniLocatelli2024} that $\lambda_i^* \gamma_i^* = 0$, and that violation of negative jerk at $i$ requires $\gamma_i^* = 1$ (since $\xi_i^* = 1 - \lambda_i^* - \gamma_i^* = 0$ by complementary slackness).
+
+For (a), suppose toward a contradiction that $\{i : \gamma_i^* = 1\}$ is nonempty, and let $r$ be its \emph{smallest} element. Since $\gamma_1^* = 0$, we have $\gamma_{r-1}^* < 1$. By the same complementarity deduction as \cite[Section~6.2]{ConsoliniLocatelli2024} (which requires only $-\rho w_r^* + h/\sqrt{w_r^{\max}} > 0$, holding unconditionally when $\rho = 0$), $\beta_{r-1}^* = \alpha_r^* = 0$, and hence
+\begin{align*}
+  \Gamma_r(\omega^*)
+  &= \frac{\lambda_{r-1}^* + \lambda_{r+1}^*}{h J} + \frac{-\gamma_{r-1}^* + (2 + \rho) - \gamma_{r+1}^*}{h J} + \beta_r^* + \alpha_{r-1}^* \\
+  &\ge \frac{(1 - \gamma_{r-1}^*) + (1 - \gamma_{r+1}^*)}{h J}
+   \ge \frac{1 - \gamma_{r-1}^*}{h J} > 0.
+\end{align*}
+Thus $\omega^* \in \Omega_4^r$, contradicting Observation~6.2 of \cite{ConsoliniLocatelli2024}. Therefore $\gamma_i^* < 1$ for all $i$, proving (a).
+
+For (b), take an optimal $(w^*, t^*)$ maximizing $\sum_{i=2}^{n-1} w_i$ over the compact optimal set of \eqref{eq:relax}. If $\Delta w_r^* > h/\sqrt{w_r^*}$ with $w_r^* < w_r^{\max}$, then for sufficiently small $\delta > 0$, increasing $w_r^*$ by $\delta$ preserves all box, acceleration, and negative jerk constraints (as in \cite[Proposition~5.2]{ConsoliniLocatelli2024}), decreases $t_r^*$ by $(2+\rho)\delta/(h J)$, and increases $t_{r-1}^*$ and $t_{r+1}^*$ by at most $\delta/(h J)$ each. Thus the total objective changes by at most $-\rho \delta / (h J) \le 0$, yielding another optimal solution with strictly larger $\sum_i w_i$, a contradiction.
+
+For (c), let $(w^*, t^*)$ be as in (b). By (a), no negative jerk constraint is violated. Suppose for any $i \in \{2, \dots, n-1\}$ that $w_i^* = w_i^{\max}$. Then by the acceleration bounds, $\rho \ge 0$, and \eqref{eq:coarse_cond},
+\[
+  \Delta w_i^* = \frac{(w_{i-1}^* - w_i^*) + (w_{i+1}^* - w_i^*) - \rho w_i^*}{h J}
+  \le \frac{2 h A}{h J}
+  \le \frac{h}{\sqrt{w_i^{\max}}}
+  = \frac{h}{\sqrt{w_i^*}}.
+\]
+Hence by (b), $w^*$ violates neither positive nor negative jerk constraints, so $w^*$ is feasible and optimal for \eqref{eq:nonconvex} and $G^* = F^*$.
+\end{proof}
+
+\subsection{The Exact Critical Window $\kappa \in (1, 2)$ and Midpoint-Jensen Barrier}
+
+The coarse-mesh threshold $\kappa_i \ge 2$ is sharp from above: our $n = 43$ counterexample has $\kappa = 1.98 < 2$. Remarkably, the single-valley ramp instability also possesses an \emph{exact} lower boundary at $\kappa = 1$, governed by a purely algebraic midpoint-Jensen inequality.
+
+\begin{theorem}[Exact Critical Window $\kappa \in (1, 2)$]\label{thm:window}
+Consider the single-valley ramp-gain ratio at normalized valley depth $\epsilon > 0$,
+\[
+  \mathcal{R}_m(\kappa, \alpha) := \frac{h J}{2} \sum_{k=0}^{m-1} \frac{h}{\big(\epsilon + \frac{h^2 J}{2\sqrt{\epsilon}} + k h A\big)^{3/2}}
+  = \frac{\kappa \alpha}{2} \sum_{k=0}^{m-1} \left(1 + \Bigl(k + \frac{\kappa}{2}\Bigr)\alpha\right)^{-3/2},
+\]
+where $\kappa = h J / (A \sqrt{\epsilon})$ and $\alpha = h A / \epsilon > 0$.
+\begin{enumerate}[label=(\alph*), leftmargin=*, itemsep=2pt]
+  \item \textbf{Midpoint-Jensen barrier at $\kappa \le 1$.} For every $0 < \kappa \le 1$, every $\alpha > 0$, and every $m \ge 1$,
+  \[
+    \mathcal{R}_m(\kappa, \alpha) < 1 - \frac{1}{\sqrt{1 + m \alpha}} < 1.
+  \]
+  In particular, no single-valley acceleration-ramp perturbation can strictly decrease the relaxed objective when $\kappa \le 1$.
+  \item \textbf{Instability throughout $(1, 2)$.} For every fixed $\kappa \in (1, 2)$,
+  \[
+    \lim_{\alpha \to 0^+} \lim_{m \to \infty} \mathcal{R}_m(\kappa, \alpha) = \kappa > 1.
+  \]
+  Hence for every $\kappa \in (1, 2)$ there exist $\alpha > 0$ and $m \ge 1$ such that the corresponding finite-dimensional instance violates Conjecture~4.1 with a strict value gap $G^* < F^*$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (a), fix any $\kappa \in (0, 1]$, $\alpha > 0$, and $m \ge 1$. For each $k \in \{0, \dots, m - 1\}$, set $a_k := 1 + k \alpha > 0$, $\tilde{\alpha} := \kappa \alpha \in (0, \alpha]$, $x_k := \sqrt{a_k}$, $y_k := \sqrt{a_k + \tilde{\alpha}}$, and $z_k := \sqrt{a_k + \tilde{\alpha}/2}$. Then $0 < x_k < y_k$, $y_k^2 - x_k^2 = \tilde{\alpha} = \kappa\alpha$, and $2 z_k^2 = x_k^2 + y_k^2$. Direct expansion verifies the exact sixth-degree polynomial identity
+\begin{equation}\label{eq:poly_id}
+  (x^2 + y^2)^3 - 2 x^2 y^2 (x + y)^2
+  = (x - y)^2 \big(x^4 + 2 x^3 y + 4 x^2 y^2 + 2 x y^3 + y^4\big).
+\end{equation}
+Because $0 < x_k < y_k$, the right-hand side is strictly positive, so $(2 z_k^2)^3 > 2 x_k^2 y_k^2 (x_k + y_k)^2$, which simplifies to $4 z_k^6 > x_k^2 y_k^2 (x_k + y_k)^2$ and hence $2 z_k^3 > x_k y_k (x_k + y_k)$. Dividing by $2 z_k^3 x_k y_k > 0$ and multiplying by $y_k - x_k > 0$ yields
+\begin{align*}
+  \frac{\kappa \alpha}{2 \big(1 + (k + \tfrac{\kappa}{2})\alpha\big)^{3/2}}
+  &= \frac{y_k^2 - x_k^2}{2 z_k^3}
+   < \frac{y_k - x_k}{x_k y_k} \\
+  &= \frac{1}{\sqrt{1 + k \alpha}} - \frac{1}{\sqrt{1 + k \alpha + \kappa \alpha}}
+   \le \frac{1}{\sqrt{1 + k \alpha}} - \frac{1}{\sqrt{1 + (k+1)\alpha}},
+\end{align*}
+where the final inequality uses $\kappa \le 1$. Summing from $k = 0$ to $m - 1$ telescopes immediately to $\mathcal{R}_m(\kappa, \alpha) < 1 - (1 + m\alpha)^{-1/2} < 1$.
+
+For (b), for any fixed $\kappa \in (1, 2)$, the Riemann sum $\frac{\alpha}{2} \sum_{k=0}^\infty (1 + (k + \kappa/2)\alpha)^{-3/2}$ converges as $\alpha \to 0^+$ to $\int_0^\infty \frac{dx}{2(1+x)^{3/2}} = 1$, so $\lim_{\alpha\to 0^+} \lim_{m\to\infty} \mathcal{R}_m(\kappa, \alpha) = \kappa > 1$. Choosing $\alpha$ sufficiently small and $m$ sufficiently large yields $\mathcal{R}_m(\kappa, \alpha) > 1$, so a smooth-capped symmetric profile analogous to \eqref{eq:wrel} achieves a strict relaxation gap $G^* < F^*$.
+\end{proof}
+
+\begin{remark}[Why $3{,}000$ Random Benchmarks Missed Non-Exactness]
+In \cite[Section~8.2]{ConsoliniLocatelli2024}, $A$ and $J$ were drawn independently from $U[0.1, 100]$ and $U[0.01, 100]$ with $w_i^{\max} \sim U[0.01, 100]$ (or piecewise constant/linear on $100$-point blocks). To trigger a relaxation gap, an instance must simultaneously possess: (i) an isolated deep valley $w_r^{\max} = \epsilon$ flanked on both sides by at least $m \ge 10$ consecutive grid points whose ceilings do not block an acceleration-saturated ramp, and (ii) $\kappa_r = h J / (A \sqrt{\epsilon})$ strictly inside $(1, 2)$. In i.i.d.\ random profiles, deep valleys are immediately flanked by other low ceilings, blocking the $10$-step ramp; in piecewise-constant profiles with block width $100$, a valley persists for $100$ flat steps (so $w_{r-1} = w_r = \epsilon$ on the interior and at the step edge asymmetry halves the gain while cutting the upper threshold from $\kappa = 2$ to $\kappa = 1$, leaving no unstable window).
+\end{remark}
+
+\subsection{Continuous-Time Adjoint Wronskian Law and Re-Entrant Mesh Refinement}
+
+Consider fixing a physical path $(s_f, A, J, \mu^+(s))$ with a sharp valley $\mu^+(s_0) = \epsilon > 0$ and refining the mesh $h = s_f / (n - 1) \to 0$. Because $\kappa(h) = h J / (A \sqrt{\epsilon})$ scales linearly in $h$, refining the mesh sweeps $\kappa(h)$ from $+\infty$ down to $0$, passing \emph{through} the critical band $(1, 2)$ and re-entering exactness for $\kappa(h) \le 1$ (Table~\ref{tab:mesh} and Figure~\ref{fig:phase}).
+
+\begin{table}[t]
+\centering
+\caption{Re-entrant mesh-refinement phase diagram for a fixed physical path ($s_f = 80$, $A = 1$, $J = 1.8$, valley $\mu^+(40) = 1$, $\mu^+ = 1000$ elsewhere, $\rho = 0$). Non-exactness appears exclusively inside the intermediate critical band $\kappa \in (1, 2)$ and vanishes as $h \to 0$.}
+\label{tab:mesh}
+\small
+\begin{tabular}{@{}rrrccc@{}}
+\toprule
+$n$ & $h = s_f/(n-1)$ & $\kappa = h J / (A\sqrt{\epsilon})$ & Regime & $G^*$ & $\max_i(\Delta w_i^* - h/\sqrt{w_i^*})$ \\
+\midrule
+41  & 2.0000 & 3.600 & Coarse-exact ($\kappa \ge 2$) & 28.39732 & $1.8 \times 10^{-10}$ \\
+61  & 1.3333 & 2.400 & Coarse-exact ($\kappa \ge 2$) & 29.00582 & $2.1 \times 10^{-11}$ \\
+75  & 1.0811 & 1.946 & Critical band ($1 < \kappa < 2$) & 29.32854 & $\mathbf{+3.003 \times 10^{-2}}$ \\
+81  & 1.0000 & 1.800 & Critical band ($1 < \kappa < 2$) & 29.51398 & $\mathbf{+1.111 \times 10^{-1}}$ \\
+91  & 0.8889 & 1.600 & Critical band ($1 < \kappa < 2$) & 29.77354 & $\mathbf{+1.213 \times 10^{-1}}$ \\
+101 & 0.8000 & 1.440 & Critical band (finite-$n$ exact) & 29.97331 & $4.9 \times 10^{-11}$ \\
+161 & 0.5000 & 0.900 & Fine-exact ($\kappa \le 1$) & 30.59687 & $2.2 \times 10^{-10}$ \\
+201 & 0.4000 & 0.720 & Fine-exact ($\kappa \le 1$) & 30.79032 & $1.3 \times 10^{-10}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[xscale=2.8, yscale=20]
+  % Axes
+  \draw[->, thick] (0,0) -- (3.85,0) node[right] {\small $\kappa = \frac{h J}{A \sqrt{\epsilon}}$};
+  \draw[->, thick] (0,0) -- (0,0.16) node[above] {\small $\max_i (\Delta w_i^* - h/\sqrt{w_i^*})$};
+  % Critical band shading
+  \fill[red!10] (1,0) rectangle (2,0.145);
+  \draw[red!60!black, dashed] (1,0) -- (1,0.145);
+  \draw[red!60!black, dashed] (2,0) -- (2,0.145);
+  \node[font=\scriptsize, red!70!black] at (1.5, 0.138) {Critical band $(1,2)$};
+  \node[font=\scriptsize, green!45!black] at (0.5, 0.138) {Fine-exact};
+  \node[font=\scriptsize, blue!60!black] at (2.9, 0.138) {Coarse-exact ($\kappa \ge 2$)};
+  % Ticks
+  \foreach \x in {0.5,1.0,1.5,2.0,2.5,3.0,3.5} {
+    \draw (\x, -0.003) -- (\x, 0.003);
+    \node[below, font=\scriptsize] at (\x, -0.003) {\x};
+  }
+  \foreach \y/\lbl in {0.04/0.04, 0.08/0.08, 0.12/0.12} {
+    \draw (-0.04, \y) -- (0.04, \y);
+    \node[left, font=\scriptsize] at (-0.04, \y) {\lbl};
+  }
+  % Data curve from Table 1
+  \draw[blue!75!black, very thick]
+    (0.72, 0.000) -- (0.90, 0.000) -- (1.44, 0.000) -- (1.60, 0.1213) -- (1.80, 0.1111) -- (1.946, 0.0300) -- (2.00, 0.000) -- (2.40, 0.000) -- (3.60, 0.000);
+  \foreach \x/\y in {0.72/0, 0.90/0, 1.44/0, 1.60/0.1213, 1.80/0.1111, 1.946/0.0300, 2.40/0, 3.60/0} {
+    \fill[blue!75!black] (\x,\y) circle (0.025 and 0.0035);
+  }
+\end{tikzpicture}
+\caption{Re-entrant phase structure of the positive-jerk violation as a function of $\kappa = h J/(A\sqrt{\epsilon})$ for the fixed physical path of Table~\ref{tab:mesh}. Violations vanish for $\kappa \ge 2$ (Theorem~\ref{thm:coarse}), peak inside the critical band $\kappa \in (1, 2)$, and vanish again as $h \to 0$ ($\kappa \le 1$).}
+\label{fig:phase}
+\end{figure}
+
+Why does the continuous-time relaxation of Problem~2.1 resist positive-jerk violation as $h \to 0$? Passing formally to the continuum limit of the Lagrangian stationarity equations \cite[Section~6]{ConsoliniLocatelli2024} reveals an exact conservation law.
+
+\begin{theorem}[Continuous-Time Adjoint Wronskian Conservation Law]\label{thm:wronskian}
+Consider the continuous-time problem $\min \int_0^{s_f} w(s)^{-1/2}\,ds$ subject to $0 \le w \le \mu^+$, $|w'| \le A$, and $|w'' \sqrt{w}| \le J$, and its convex relaxation $\min \int_0^{s_f} \max(w^{-1/2}, |w''|/J)\,ds$ (extended to $w' \in BV$ via $\frac{1}{J}|D^s w'|$).
+\begin{enumerate}[label=(\alph*), leftmargin=*, itemsep=2pt]
+  \item \textbf{Wronskian invariant on maximum-jerk arcs.} Along any interior arc $(s_0, s_1)$ where $w < \mu^+$, $|w'| < A$, and positive jerk is active ($w''(s) = J/\sqrt{w(s)}$, $\gamma = 0$), the adjoint multiplier $\lambda \in [0, 1]$ satisfies $\lambda''(s)/J = (1 - \lambda(s))/(2 w(s)^{3/2})$. Consequently, both $w'(s)$ and $y(s) := 1 - \lambda(s)$ solve the identical linear second-order ODE
+  \[
+    y''(s) + \frac{J}{2 w(s)^{3/2}}\, y(s) = 0,
+  \]
+  and their Wronskian
+  \begin{equation}\label{eq:wronskian}
+    W(s) := (1 - \lambda(s)) w''(s) - (1 - \lambda)'(s) w'(s)
+  \end{equation}
+  is identically constant on $(s_0, s_1)$.
+  \item \textbf{Strict dual slackness at a valley.} If a symmetric valley at $s_0$ ($w(s_0) = \epsilon$, $w'(s_0) = 0$) leaves along a maximum-jerk arc $[s_0, s_1]$ that transitions at $s_1$ into an acceleration-saturated ramp $w'(s) = A$ on $[s_1, s_2]$ ending at a finite peak $w(s_2) < \infty$ (with $\lambda = 0$ on $[s_1, s_2]$ and zero acceleration multiplier at $s_2$), then flux continuity $-\lambda'(s_1^-)/J = \beta(s_1) = \int_{s_1}^{s_2} \frac{ds}{2 w(s)^{3/2}}$ yields
+  \[
+    W(s_1) = \frac{J}{\sqrt{w(s_2)}} > 0, \qquad\text{hence}\qquad 1 - \lambda(s_0) = \sqrt{\frac{w(s_0)}{w(s_2)}} > 0.
+  \]
+  In particular, $\lambda(s_0) < 1$ strictly, preventing a positive-jerk violation at $s_0$.
+  \item \textbf{Suboptimality of continuous-time Dirac kinks.} Replacing $w'(s_0^+) = 0$ by a jump discontinuity $w'(s_0^+) = \alpha > 0$ (incurring singular jerk cost $\alpha/J$) followed by a maximum-jerk arc on $(s_0, s_0 + L]$ strictly increases the one-sided relaxed objective $G_{\mathrm{side}}(\alpha)$ for all $\alpha > 0$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (a), differentiating $w'' = J w^{-1/2}$ gives $(w')'' = -\frac{J}{2} w^{-3/2} w'$. Meanwhile, stationarity of the continuous Lagrangian with respect to $w$ on an unconstrained interior arc gives $\lambda''/J - \frac{1}{2}(1-\lambda) w^{-3/2} = 0$, i.e., $(1-\lambda)'' = -\frac{J}{2} w^{-3/2} (1 - \lambda)$. Differentiating \eqref{eq:wronskian} yields
+\[
+  W'(s) = (1 - \lambda) w''' - (1 - \lambda)'' w' = -\frac{J}{2 w^{3/2}} (1-\lambda) w' + \frac{J}{2 w^{3/2}} (1-\lambda) w' = 0.
+\]
+For (b), on the ramp $[s_1, s_2]$ where $w(s) = w(s_1) + A(s - s_1)$ and $\lambda \equiv 0$, stationarity reads $\beta'(s) = -\frac{1}{2} w(s)^{-3/2}$ with $\beta(s_2) = 0$, so
+\[
+  \beta(s_1) = \int_{s_1}^{s_2} \frac{ds}{2 (w(s_1) + A(s - s_1))^{3/2}} = \frac{1}{A}\!\left(\frac{1}{\sqrt{w(s_1)}} - \frac{1}{\sqrt{w(s_2)}}\right).
+\]
+At $s_1$, $\lambda(s_1) = 0$, $w'(s_1) = A$, $w''(s_1^-) = J/\sqrt{w(s_1)}$, and $(1-\lambda)'(s_1^-) = -\lambda'(s_1^-) = J \beta(s_1)$. Substituting into \eqref{eq:wronskian} gives
+\[
+  W(s_1) = 1 \cdot \frac{J}{\sqrt{w(s_1)}} - J \beta(s_1) \cdot A = \frac{J}{\sqrt{w(s_2)}} > 0.
+\]
+Since $W(s_0) = W(s_1)$ and $w'(s_0) = 0$, $w''(s_0) = J/\sqrt{w(s_0)}$, we conclude $1 - \lambda(s_0) = W(s_0)/w''(s_0) = \sqrt{w(s_0)/w(s_2)} > 0$.
+
+For (c), along $w''\sqrt{w} = J$ with $w(s_0) = u_0^2$ and $w'(s_0^+) = \alpha \ge 0$, multiplying by $w'$ and integrating gives $w' = \sqrt{\alpha^2 + 4 J (u - u_0)}$ where $u = \sqrt{w}$. Setting $z = w'$ (so $z_0 = \alpha$ and $z_1 = w'(s_0 + L)$), we have $2 u\,du = z\,ds$, hence $ds/u = 2\,du/z = dz/J$, and the relaxed objective on $[s_0, s_0 + L]$ simplifies by exact cancellation of $\pm \alpha/J$ to
+\[
+  G_{\mathrm{side}}(\alpha) = \frac{\alpha}{J} + \int_{s_0}^{s_0+L} \frac{ds}{u} = \frac{\alpha}{J} + \frac{z_1 - \alpha}{J} = \frac{z_1}{J}.
+\]
+The arc length $L$ satisfies
+\[
+  L = \int_\alpha^{z_1} \frac{u(z)}{J}\,dz = \frac{u_0}{J}(z_1 - \alpha) + \frac{z_1^3 - \alpha^3}{12 J^2} - \frac{\alpha^2(z_1 - \alpha)}{4 J^2}.
+\]
+Differentiating implicitly at fixed $L$ yields
+\[
+  \frac{\partial L}{\partial \alpha} = -\frac{u_0}{J} - \frac{\alpha(z_1 - \alpha)}{2 J^2} < 0,
+  \qquad
+  \frac{\partial L}{\partial z_1} = \frac{u_0}{J} + \frac{z_1^2 - \alpha^2}{4 J^2} > 0,
+\]
+whence $\frac{d G_{\mathrm{side}}}{d\alpha} = \frac{1}{J}\frac{dz_1}{d\alpha} = -\frac{1}{J}\frac{\partial L/\partial\alpha}{\partial L/\partial z_1} > 0$ for all $\alpha \ge 0$.
+\end{proof}
+
+Theorem~\ref{thm:wronskian} explains the exact mechanism of the discrete-vs-continuous dichotomy: in continuous time, $\lambda$ must vary continuously and the ramp integral strictly undershoots $1/(A\sqrt{w_1})$, forcing $\lambda(s_0) < 1$. On a discrete grid with $\kappa \in (1, 2)$, however, $\lambda_r = 1$ can drop to $\lambda_{r-1} = 0$ across a single mesh interval $h$, and the discrete Riemann sum of $w^{-3/2}$ can exceed the single-step flux $1/(h J)$.
+
+\section{Certified Global Resolution via Disjunctive Two-SOCP Branching}
+
+In \cite[Section~4.1]{ConsoliniLocatelli2024}, whenever the convex relaxation \eqref{eq:relax} produces an infeasible solution $w^*$, the proposed fallback (Step~3) invokes a generic local nonconvex solver (IPOPT) initialized at $w^*$, which provides an upper bound $f(\hat{w})$ but cannot certify global optimality. We now show that the convexity structure underlying Lemma~\ref{lem:valley} yields an \emph{exact} convex branching step that eliminates the violation at an active valley $i$ using two pure SOCPs.
+
+\begin{theorem}[Disjunctive Two-SOCP Dichotomy]\label{thm:branching}
+Let $i \in \{2, \dots, n-1\}$ be an index with $w_i^{\max} > 0$ and $\kappa_i = h J / (A \sqrt{w_i^{\max}}) < 2$. Set
+\[
+  \ustar := \left(\frac{h J}{2 A}\right)^2 < w_i^{\max},
+  \qquad
+  \psi(u) := (2 + \rho) u + \frac{h^2 J}{\sqrt{u}},
+  \qquad
+  M_i := \max\!\big(\psi(\ustar),\, \psi(w_i^{\max})\big).
+\]
+Then:
+\begin{enumerate}[label=(\alph*), leftmargin=*, itemsep=2pt]
+  \item \textbf{Valid linear disjunction.} Every feasible solution $w$ of the nonconvex problem \eqref{eq:nonconvex} satisfies at least one of the two linear inequalities
+  \begin{equation}\label{eq:disjunction}
+    \text{\emph{(Branch 1)}}\quad w_i \le \ustar,
+    \qquad\text{or}\qquad
+    \text{\emph{(Branch 2)}}\quad w_{i-1} + w_{i+1} \le M_i.
+  \end{equation}
+  \item \textbf{Condition for exact valley cut.} We have $M_i = \psi(w_i^{\max}) = (2+\rho)w_i^{\max} + h^2 J/\sqrt{w_i^{\max}}$ if and only if
+  \begin{equation}\label{eq:exact_cut_cond}
+    h A \le \left(1 + \frac{\rho}{2}\right)\!\left(w_i^{\max} + \frac{h J}{2 A}\sqrt{w_i^{\max}}\right).
+  \end{equation}
+  \item \textbf{Elimination of violation in both branches.} Under \eqref{eq:exact_cut_cond}, neither Branch~1 nor Branch~2 can violate the positive jerk constraint at index $i$ (for an optimal solution maximizing $\sum_j w_j$): in Branch~1, the reduced upper bound $w_i \le \ustar$ enforces $\kappa_i^{\mathrm{eff}} = h J/(A\sqrt{w_i}) \ge 2$; in Branch~2, adding $w_{i-1} + w_{i+1} \le \psi(w_i^{\max})$ does not involve $w_i$, so the perturbation argument of Theorem~\ref{thm:coarse}(b) still forces $w_i^* = w_i^{\max}$ at any violation, where the cut enforces $\Delta w_i^* \le h/\sqrt{w_i^{\max}}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (a), let $w$ be feasible for \eqref{eq:nonconvex}. If $w_i \le \ustar$, Branch~1 holds. Otherwise $w_i \in (\ustar, w_i^{\max}]$. Since $w$ satisfies the positive jerk constraint at $i$, $w_{i-1} + w_{i+1} \le \psi(w_i)$. Because $\psi''(u) = \frac{3}{4} h^2 J u^{-5/2} > 0$ on $(0, \infty)$, $\psi$ is strictly convex on $[\ustar, w_i^{\max}]$ and therefore achieves its maximum on this interval at an endpoint: $\psi(w_i) \le \max(\psi(\ustar), \psi(w_i^{\max})) = M_i$, establishing Branch~2. (Our Lean~4 file \texttt{ExactnessRegimes.lean} proves this convexity bound purely algebraically without derivatives.)
+
+For (b), setting $r_{\max} = (w_i^{\max})^{-1/2}$ and $r_* = \ustar^{-1/2} = 2 A/(h J) > r_{\max}$, we have $\psi(\ustar) = (2+\rho)\ustar + 2 h A$, so
+\[
+  \psi(w_i^{\max}) - \psi(\ustar)
+  = \big(\sqrt{w_i^{\max}} - \sqrt{\ustar}\big)\!\left[(2+\rho)\big(\sqrt{w_i^{\max}} + \sqrt{\ustar}\big) - \frac{2 h A}{\sqrt{w_i^{\max}}}\right],
+\]
+which is nonnegative if and only if \eqref{eq:exact_cut_cond} holds. Part (c) follows directly from Theorem~\ref{thm:coarse}(b)--(c) since $w_{i-1} + w_{i+1} \le M_i$ is independent of $w_i$.
+\end{proof}
+
+Applying Theorem~\ref{thm:branching} to our $77$-point counterexample \eqref{eq:wrel} (where $\ustar = 0.81$ and \eqref{eq:exact_cut_cond} holds since $1 \le 1 + 0.9 = 1.9$) solves \eqref{eq:nonconvex} to certified global optimality in exactly two SOCP solves (Table~\ref{tab:branching}): Branch~1 yields $28.85744748$ (feasible, pruned) and Branch~2 yields $28.63663421$ (feasible, globally optimal), closing $100\%$ of the relaxation gap without any nonlinear solver.
+
+\begin{table}[t]
+\centering
+\caption{Certified global resolution of the $77$-point counterexample \eqref{eq:wrel} ($h = 1, A = 1, J = 9/5$) via the disjunctive two-SOCP branching of Theorem~\ref{thm:branching} across $\rho \in [0, 1/250]$. Branch~1 enforces $w_{38} \le 0.81$ and Branch~2 enforces $w_{37} + w_{39} \le \psi(1)$; both return feasible solutions of \eqref{eq:nonconvex} ($\max \text{viol.} < 10^{-9}$), certifying $F^* = \min(G_{\mathrm{B1}}, G_{\mathrm{B2}})$.}
+\label{tab:branching}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$\rho$ & Relaxed $G^*$ & Branch~1 ($G_{\mathrm{B1}}$) & Branch~2 ($G_{\mathrm{B2}}$) & Certified $F^*$ & Exact Gap $F^* - G^*$ \\
+\midrule
+$0$       & 28.63170299 & 28.85744748 & 28.63663421 & 28.63663421 & $+0.00493122$ ($0.01722\%$) \\
+$10^{-4}$ & 28.63164743 & 28.85745932 & 28.63658636 & 28.63658636 & $+0.00493893$ ($0.01725\%$) \\
+$1/250$   & 28.62948077 & 28.85918522 & 28.63495127 & 28.63495127 & $+0.00547050$ ($0.01911\%$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal and Numerical Verification}
+
+To ensure complete mathematical certainty alongside reproducible numerical evidence, the results of this paper are accompanied by two independent verification artifacts:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{Formal Lean~4 proofs:} \texttt{lean/ExactnessRegimes.lean} formalizes Proposition~\ref{prop:scaling}, Theorem~\ref{thm:coarse}(c), the polynomial identity \eqref{eq:poly_id} and single-step midpoint-Jensen inequality of Theorem~\ref{thm:window}(a), and the algebraic convexity dichotomy of Theorem~\ref{thm:branching}(a)--(b) over any linearly ordered commutative field $K$. \texttt{lean/RelaxationGapCertificate.lean} formalizes Theorem~\ref{thm:disproof} in full, certifying all $76$ acceleration bounds, all $74$ non-valley jerk bounds, strict positive-jerk violation at $i = 38$, and the universal lower bound $g(\trel) + 1/500 < f(w)$ for every feasible nonconvex solution $w$ and every $\rho \in [0, 1/250]$. Both files compile cleanly under Lean~4.36.0 using only standard core axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+  \item \textbf{Independent Python suite:} \texttt{code/verify\_jerk\_gap.py} independently checks all rational \texttt{Fraction} inequalities of Theorem~\ref{thm:disproof}, solves the SOCPs via CVXPY/CLARABEL to confirm $G^* = g(\trel)$ and the two-SOCP global certificates of Table~\ref{tab:branching}, verifies the minimal $n = 43$ counterexample and periodic tiling $P \in \{1, 2, 4, 8\}$ of Theorem~\ref{thm:tiling}, and reproduces the mesh-refinement sweep of Table~\ref{tab:mesh}.
+\end{itemize}
+
+\section{Conclusion}
+
+The SOCP relaxation of Consolini and Locatelli \cite{ConsoliniLocatelli2024} is not universally exact for constant acceleration and jerk bounds: Conjecture~4.1 fails whenever a sharp speed valley is flanked by sufficiently long acceleration-saturated ramps in the dimensionless window $\kappa = h J/(A \sqrt{\epsilon}) \in (1, 2)$. At the same time, our phase analysis vindicates the practical reliability of the relaxation outside this narrow discretization band: it is provably exact whenever $\kappa_i \ge 2$ everywhere, protected at $\kappa \le 1$ by the midpoint-Jensen barrier and continuous-time adjoint Wronskian law, and whenever an active valley violation does occur in the critical band, the disjunctive two-SOCP split of Theorem~\ref{thm:branching} restores certified global optimality purely within second-order cone programming. An interesting open question remaining for future work is whether the continuous-time relaxation of Problem~2.1 is universally exact for arbitrary piecewise-smooth ceilings $\mu^+(s)$, as suggested by Theorem~\ref{thm:wronskian} and our fine-mesh numerical evidence.
+
+\begin{thebibliography}{9}
+
+\bibitem{Bobrow1985}
+J.~E. Bobrow, S.~Dubowsky, and J.~S. Gibson,
+\emph{Time-optimal control of robotic manipulators along specified paths},
+The International Journal of Robotics Research, 4(3):3--17, 1985.
+
+\bibitem{Shin1985}
+K.~G. Shin and N.~D. McKay,
+\emph{Minimum-time control of robotic manipulators with geometric path constraints},
+IEEE Transactions on Automatic Control, 30(6):531--541, 1985.
+
+\bibitem{Consolini2022}
+L.~Consolini, M.~Locatelli, and A.~Minari,
+\emph{A sequential algorithm for jerk limited speed planning},
+IEEE Transactions on Automation Science and Engineering, 19(4):3192--3209, 2022.
+
+\bibitem{ConsoliniLocatelli2024}
+L.~Consolini and M.~Locatelli,
+\emph{Is time-optimal speed planning under jerk constraints a convex problem?},
+Automatica, 169:111864, November 2024, doi:\texttt{10.1016/j.automatica.2024.111864}
+(preprint: \texttt{arXiv:2310.07583}, Oct.\ 2023).
+
+\bibitem{AlizadehGoldfarb2003}
+F.~Alizadeh and D.~Goldfarb,
+\emph{Second-order cone programming},
+Mathematical Programming, 95(1):3--51, 2003.
+
+\bibitem{Bazaraa1993}
+M.~S. Bazaraa, H.~D. Sherali, and C.~M. Shetty,
+\emph{Nonlinear Programming: Theory and Algorithms},
+John Wiley \& Sons, New York, 1993.
+
+\end{thebibliography}
+
+\end{document}
