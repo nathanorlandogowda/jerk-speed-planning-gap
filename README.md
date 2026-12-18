@@ -1,3 +1,15 @@
+## Version 1.2 (18 December 2026): audited and revised
+
+**Jerk-limited speed planning: a counterexample to relaxation exactness**
+
+- `paper/` holds the revised manuscript (self-contained `.tex` and `.pdf`).
+- `paper/source/` holds the manuscript source, `numbers.tex` and the programs that recompute every number in the paper (`verify_paper.py`; run `python -I verify_paper.py` from `paper/source`; needs numpy, cvxpy, scipy).
+- The revision followed an independent audit and four rounds of referee-style review; earlier files (`code/`, older text) are kept for reference.
+
+**Use of generative AI.** Use of generative AI: Gemini Neon (Google; product name shown in its interface, no version number available) was used on 13-14 December 2026 for the original research, the first proofs, a first Lean 4 formalization, first verification code and a first draft. Claude Opus 5.5 (Anthropic) was used on 17-18 December 2026 to audit every proof, correct errors, write the exact verification programs, search the literature and rewrite the manuscript; Claude Sonnet 5.5 (Anthropic) acted as an additional reviewer. The author directed the work, checked and reviewed the correctness of the results, and takes full responsibility for the content. AI tools are not authors.
+
+---
+
 # Counterexample and Exactness Regimes for the Convex Relaxation of Jerk-Limited Time-Optimal Speed Planning
 
 Preprint and verification repository by Nathan Orlando Gowda (Universitas Padjadjaran), addressing Conjecture 4.1 of Consolini and Locatelli (*Automatica* **169**, 111864, 2024; `arXiv:2310.07583`) on the exactness of the SOCP convex relaxation for discretized jerk-limited time-optimal speed planning.

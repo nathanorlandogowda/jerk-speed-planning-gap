@@ -1,6 +1,6 @@
 {
-  "title": "Counterexample, Exactness Regimes, and Disjunctive SOCP Branching for Jerk-Limited Time-Optimal Speed Planning",
-  "description": "A counterexample to Conjecture 4.1 of Consolini and Locatelli (Automatica 169, 111864, 2024; arXiv:2310.07583) on the exactness of the SOCP relaxation for discretized jerk-limited time-optimal speed planning: a 77-point instance whose relaxation gap exceeds 1/500, checked in exact rational arithmetic and in Lean 4. The paper also shows that the relaxation is exact whenever kappa_i >= 2, gives non-exact instances for kappa in (1, 2), shows the gap can be made arbitrarily large, and gives a two-SOCP branching rule that removes one violating valley; several simultaneous valleys require branching on each. This is a preprint and has not been peer reviewed. The Lean 4 files check only the parts listed in the README; the remaining arguments are proved in the paper and tested by computer. AI tools were used to assist with the computations, verification code, and drafting. The author takes full responsibility for the content.",
+  "title": "Jerk-limited speed planning: a counterexample to relaxation exactness",
+  "description": "Version 1.2 (audited and revised; submitted-version manuscript). A counterexample to Conjecture 4.1 of Consolini and Locatelli (Automatica 169, 111864, 2024; arXiv:2310.07583) on the exactness of the SOCP relaxation for discretized jerk-limited time-optimal speed planning: a 77-point instance with a certified relaxation gap above 1/500 (relative gap about 0.017%), an explicit non-exact family for kappa in (1,2), certified gaps that add over chained profiles, and sufficient conditions for exactness. Every number in the paper is recomputed by paper/source/verify_paper.py, which writes the numbers.tex the manuscript reads; the Lean 4 files check the parts listed in the paper. This is a preprint and has not been peer reviewed. Use of generative AI: Gemini Neon (Google; product name shown in its interface, no version number available) was used on 13-14 December 2026 for the original research, the first proofs, a first Lean 4 formalization, first verification code and a first draft. Claude Opus 5.5 (Anthropic) was used on 17-18 December 2026 to audit every proof, correct errors, write the exact verification programs, search the literature and rewrite the manuscript; Claude Sonnet 5.5 (Anthropic) acted as an additional reviewer. The author directed the work, checked and reviewed the correctness of the results, and takes full responsibility for the content. AI tools are not authors.",
   "upload_type": "publication",
   "publication_type": "preprint",
   "creators": [
@@ -11,7 +11,7 @@
     }
   ],
   "license": "MIT",
-  "version": "v1.1",
+  "version": "v1.2",
   "keywords": [
     "speed planning",
     "jerk constraints",

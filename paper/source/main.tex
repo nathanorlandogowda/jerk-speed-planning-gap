@@ -1,0 +1,456 @@
+% Automatica Brief Paper draft (autart two-column). Numbers in \input{numbers} come from verify_paper.py.
+\IfFileExists{autart.cls}{%
+  \documentclass[twocolumn]{autart}\def\usingautart{1}%
+}{%
+  % Fallback ONLY for a local length check when autart.cls is not installed (see CHANGES.md).
+  \documentclass[twocolumn,10pt,a4paper]{article}%
+  \usepackage[a4paper,top=20mm,bottom=22mm,left=17mm,right=17mm,columnsep=7mm]{geometry}%
+}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{booktabs}
+\usepackage[round,authoryear]{natbib}
+\usepackage{url}
+
+\makeatletter
+\ifx\usingautart\undefined
+  % shims that imitate the autart front matter in the article class
+  \renewcommand\author[2][]{{\large #2\par}}
+  \newcommand\ead[1]{{\small #1\par}}
+  \newcommand\address[2][]{{\small #2\par}}
+  \let\aut@origthanks\thanks
+  \renewcommand\thanks[2][]{\gdef\aut@thanks{#2}}
+  \newcommand\thanksref[1]{}
+  \newenvironment{frontmatter}{\onecolumn\begin{center}}{\end{center}\twocolumn}
+  \renewcommand\title[1]{\gdef\@title{#1}{\Large\bfseries #1\par}\medskip}
+  \AtBeginDocument{}
+  \newenvironment{keyword}{\par\smallskip\noindent\small\textit{Key words:}~}{\par}
+  \renewenvironment{abstract}{\par\medskip\begin{minipage}{0.9\textwidth}\small\textbf{Abstract.}~}{\end{minipage}\par}
+\fi
+% separate counters, so that no number of ours can be confused with the quoted Conjecture 4.1
+\@ifundefined{theorem}{\newtheorem{theorem}{Theorem}}{}
+\@ifundefined{lemma}{\newtheorem{lemma}{Lemma}}{}
+\@ifundefined{proposition}{\newtheorem{proposition}{Proposition}}{}
+\@ifundefined{corollary}{\newtheorem{corollary}{Corollary}}{}
+\@ifundefined{conjecture}{\newtheorem{conjecture}{Conjecture}}{}
+\@ifundefined{remark}{\newtheorem{remark}{Remark}}{}
+\@ifundefined{proof}{\newenvironment{proof}{\par\noindent\textit{Proof.}~}{\hfill$\square$\par\medskip}}{}
+\makeatother
+\renewcommand{\theconjecture}{\Alph{conjecture}}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\wmax}{w^{\max}}
+\newcommand{\wrel}{w^{\mathrm{rel}}}
+\newcommand{\trel}{t^{\mathrm{rel}}}
+\newcommand{\bh}{\hat b}
+\newcommand{\cS}{\mathcal{S}}
+\input{numbers}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Jerk-limited speed planning: a counterexample to relaxation exactness\thanksref{footnoteinfo}}
+
+\thanks[footnoteinfo]{This paper was not presented at any IFAC meeting. Corresponding author N.~O.~Gowda.}
+
+\author[Unpad]{Nathan Orlando Gowda}\ead{nathan25002@mail.unpad.ac.id}
+
+\address[Unpad]{Digital Business Study Program, Faculty of Economics and Business, Universitas Padjadjaran, Sumedang, Indonesia (ORCID 0009-0008-6953-8905)}
+
+\begin{keyword}
+Optimal control; Trajectory planning; Convex optimization; Second-order cone programming; Convex relaxation; Jerk constraints; Counterexample
+\end{keyword}
+
+\begin{abstract}
+Consolini and Locatelli (Automatica, 2024) proposed a second-order cone relaxation of discretized time-optimal speed planning with constant acceleration and jerk bounds, and conjectured that it is always exact. We disprove the conjecture. For an explicit 77-point instance, an elementary proof, whose statement is also checked in Lean~4, shows that the optimal value of the relaxation is below the original one by more than $1/500$, for every value of their regularization parameter $\rho$ in $[0,1/250]$. The gap is small, $\GapZero$ or $\RelGapZero\%$ of the optimal travel time: the relaxation remains a good lower bound, but the nonconvex fallback solver of their algorithm remains necessary. In these instances the cause is a sharp speed valley flanked by acceleration-saturated ramps. For an explicit family of such instances at $\rho=0$ we give a sufficient certificate of a strict gap; for a suitable mesh it applies at every valley ratio $\kappa=hJ/(A\sqrt{w_{\rm v}})$ in $(1,2)$, $w_{\rm v}$ being the squared-speed limit at the valley, and it never applies for $\kappa\le1$. Conversely, for zero or small $\rho$ the relaxation is exact, with a unique optimum, whenever the greatest profile meeting all constraints except the positive-jerk ones also meets those; this holds when $\kappa\ge2$ at every grid point.
+\end{abstract}
+
+\end{frontmatter}
+
+\section{Introduction}
+
+Minimum-time speed planning along a prescribed path, under bounds on speed, acceleration and jerk, is a basic step of motion planning for robots, vehicles and machine tools \citep{Bobrow1985,Shin1985,Consolini2022}. With the squared speed $w=v^2$ as a function of arc length, speed and acceleration bounds are linear in $w$ and the travel time is convex in $w$; this convexity underlies the convex-optimization and reachability methods for problems without jerk bounds \citep{Verscheure2009,LippBoyd2014,PhamPham2018}. The jerk bound $|w''\sqrt w|\le J$ destroys it.
+
+\citet{ConsoliniLocatelli2024} observed that, after the discretized jerk constraint is divided by $\sqrt{w_i}$, its right-hand side equals the summand $h/\sqrt{w_i}$ of the travel-time objective. Epigraph variables $t_i\ge\max\{h/\sqrt{w_i},|\Delta_i(w)|\}$ then give a convex relaxation, a second-order cone program (SOCP) that is solved in a fraction of a second for $n=1000$ grid points. The relaxation is \emph{exact} if solving it solves the nonconvex problem. They proved that optimal solutions of the relaxation never violate negative-jerk constraints, can violate a positive-jerk constraint only where the speed limit is active, and are exact when the speed limit itself satisfies all positive-jerk constraints. After 3000 random tests without a failure they stated, for constant acceleration and jerk bounds \citep[Secs.~4 and~8.2]{ConsoliniLocatelli2024}:
+
+\begin{quote}
+\textbf{Conjecture 4.1} \emph{The convex relaxation (13) is exact, i.e., its optimal value is equal to the optimal value of (10), and given an optimal solution $(w^\star,t^\star)$ for (13), $w^\star$ is feasible and optimal for (10).}
+\end{quote}
+
+\noindent(Quoted from arXiv:2310.07583v1, the only arXiv version; we could not access the published text to compare. Their (10) and (13) are our problems (P) and (R), defined in Section~2.) Their algorithm therefore keeps a nonconvex local solver as a fallback (their Step~3) for the case that the relaxed optimum is infeasible. They proved that the relaxation can fail with positive minimum speeds (their Example~7.1), and observed numerically failures when the jerk bound, or (rarely) the acceleration bound, varies along the path; with constant $J$ and acceleration bounds satisfying their condition~(26) they found none \citep[Secs.~7 and~8.2]{ConsoliniLocatelli2024}. The conjecture concerns the constant-bound problem without minimum speeds.
+
+\textbf{Contributions.} (i) Theorem~\ref{thm:disproof} disproves Conjecture~4.1 on a 77-point instance, with a gap larger than $1/500$ for every regularization $\rho\in[0,1/250]$, and by scaling for any regularization $\rho(h)\to0$ of the kind they use (Remark~\ref{rem:rho}); the proof uses only rational arithmetic, and a Lean~4 file proves a gap bound of the same size, partly by a different argument (Section~\ref{sec:verification}). (ii) Theorem~\ref{thm:window} turns the mechanism into a certificate of a strict gap at $\rho=0$; for an explicit family of instances it applies for every valley ratio $\kappa\in(1,2)$, and the certificate never applies for $\kappa\le1$ (Corollary~\ref{cor:window}). (iii) Theorem~\ref{thm:bhat} gives a sufficient condition on the data for exactness, with a unique optimum, that contains their sufficient condition and the coarse-mesh condition $\kappa_i\ge2$; it rests on a self-contained proof of their negative-jerk result that also covers $\rho=0$ (Theorem~\ref{thm:structure}). We also state Conjecture~\ref{conj:K} (failures need $1<\kappa<2$) with numerical evidence, and give a valid branching disjunction for the nonconvex problem.
+
+\textbf{Related work.} \citet{ChenDing2026} (arXiv, 13 December 2026) study jerk-limited path parameterization for multi-axis robots; for one axis with constant bounds their problems (P) and (R) are ours. They prove that the set defined by all constraints except the positive-jerk ones has a greatest element $\bh$, which is optimal for (P) when it is feasible (their Theorem~1 and Corollary~1). Their Theorem~4 shows that, at a KKT point $b$ of (P), (R) is exact if and only if the multipliers satisfy a sign condition (their (38)), and their Corollary~2 localizes the global minimizers around $b$. They do not mention Conjecture~4.1; on one six-axis path with torque limits their relaxation exceeded the jerk bound by under $0.1\%$ (uncertified). Our counterexample and Theorem~\ref{thm:window} were found without knowledge of their work; our first public record (Zenodo, v1.0) is dated 14 December 2026. Section~5.2 was written after their preprint appeared and builds on it: Lemma~\ref{lem:lattice} is their Theorem~1, re-proved for completeness. The idea behind it is older: \citet{Consolini2020} used the lattice structure of the feasible set to solve minimum-time speed planning, and \citet{ArdizzoniHidden2025} and \citet{Consolini2026} prove, for travel time plus energy, that the feasible set is a lattice and that the convex relaxation is exact once the variable bounds are tightened to its extreme elements; $\bh$ plays that role here. When $\bh$ is feasible, their Corollary~1 gives $F^*=f(\bh)$, but $G^*=F^*$ follows from their Theorem~4 only after checking the multiplier condition (38) at $\bh$, and no result of theirs excludes optima of (R) other than $\bh$. Theorem~\ref{thm:bhat} adds both: exactness from a test on the data alone (feasibility of $\bh$) and \emph{every} optimum of (R) equal to $\bh$, which needs Theorem~\ref{thm:structure}. \citet{He2026} gives strict gaps for a different relaxation (travel time plus energy, no jerk bounds), answering a question of \citet{Ardizzoni2025}. Searches of arXiv, Zenodo and the works citing \citet{ConsoliniLocatelli2024} on 18 December 2026 found no other work that addresses Conjecture~4.1.
+
+\section{Problem and notation}
+
+Let $n\ge3$, $I=\{2,\dots,n-1\}$, mesh $h>0$, bounds $A,J>0$, and speed limits $\wmax\in\R^n$ with $\wmax_1=\wmax_n=0$ and $\wmax_i>0$ for $i\in I$. For $\rho\ge0$ let $\Delta_i(w)=(w_{i-1}-(2+\rho)w_i+w_{i+1})/(hJ)$, $i\in I$. The discretized problem \citep[(10)]{ConsoliniLocatelli2024} is
+\begin{align*}
+&\text{(P)}\quad F^*=\min_{w}\ f(w):=\textstyle\sum_{i\in I} h/\sqrt{w_i}\quad\text{s.t.}\\
+&\quad w_1=w_n=0,\quad 0<w_i\le\wmax_i\ \ (i\in I),\\
+&\quad |w_{i+1}-w_i|\le hA\ \ (1\le i\le n-1),\\
+&\quad \Delta_i(w)\le h/\sqrt{w_i},\ \ -\Delta_i(w)\le h/\sqrt{w_i}\ \ (i\in I).
+\end{align*}
+We call $\Delta_i(w)\le h/\sqrt{w_i}$ the \emph{positive-jerk} constraint at $i$ and $-\Delta_i(w)\le h/\sqrt{w_i}$ the \emph{negative-jerk} constraint. The relaxation \citep[(13)]{ConsoliniLocatelli2024} is
+\begin{align*}
+&\text{(R)}\quad G^*=\min_{w,t}\ g(t):=\textstyle\sum_{i\in I} t_i\quad\text{s.t.}\\
+&\quad w_1=w_n=0,\quad 0\le w_i\le\wmax_i\ \ (i\in I),\\
+&\quad |w_{i+1}-w_i|\le hA\ \ (1\le i\le n-1),\\
+&\quad t_i\ge\Delta_i(w),\ t_i\ge-\Delta_i(w),\ t_i\ge h/\sqrt{w_i}\ \ (i\in I).
+\end{align*}
+If $w$ is feasible for (P), then $(w,(h/\sqrt{w_i})_i)$ is feasible for (R) with the same value, so $G^*\le F^*$; if an optimal $(w^*,t^*)$ of (R) has $w^*$ feasible for (P), then $G^*=F^*$ and $w^*$ is optimal for (P) \citep[Lemma~4.1, Obs.~4.1]{ConsoliniLocatelli2024}. (Their (10) writes the acceleration bounds from $i=2$; none of our lower bounds uses the step $i=1$ and all our profiles satisfy it. Without that step, Section~5 holds with $\alpha_1=\beta_1=0$, and its proofs are unchanged.)
+
+For $\theta,\nu>0$ the maps $(h,A,J,\wmax,w,t)\mapsto(\theta h,A/\theta,J/\theta^2,\wmax,w,\theta t)$ and $(h,A,J,\wmax,w,t)\mapsto(h,\nu^2A,\nu^3J,\nu^2\wmax,\nu^2w,t/\nu)$ keep $\rho$, map feasible points of (P) and (R) to feasible points and multiply both objectives by $\theta$ and $1/\nu$, as direct substitution shows. Both leave the ratios $\kappa_i=hJ/(A\sqrt{\wmax_i})$ ($i\in I$) unchanged, so one may take $h=1$ and normalize one speed limit to $1$.
+
+\begin{lemma}\label{lem:jensen}
+If $a,b,c>0$ and $a+b\le2c$, then $a^{-1/2}+b^{-1/2}\ge2c^{-1/2}$.
+\end{lemma}
+\begin{proof}
+With $x=a^{-1/2}$, $y=b^{-1/2}$, expansion gives $(x+y)^2(a+b)-8=(x-y)^2(x^2+4xy+y^2)/(x^2y^2)\ge0$. Hence $(x+y)^2\,2c\ge(x+y)^2(a+b)\ge8$, so $x+y\ge2/\sqrt c$.
+\end{proof}
+
+\section{The counterexample}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[xscale=0.092, yscale=0.12]
+  \draw[->] (0,0) -- (79,0) node[right] {\scriptsize $i$};
+  \draw[->] (0,0) -- (0,20.5) node[above] {\scriptsize $\wrel_i$};
+  \foreach \y in {6,12,18} { \draw[gray!30] (0,\y) -- (76,\y); \node[left] at (0,\y) {\scriptsize \y}; }
+  \foreach \x in {0,19,38,57,76} { \node[anchor=north] at (\x,0) {\scriptsize \x}; }
+  \fill[blue!8] (22,0) rectangle (37,18);
+  \fill[blue!8] (39,0) rectangle (54,18);
+  \draw[blue!70!black, thick] (0,0) -- (17,17) -- (18,17.667) -- (19,18) -- (20,18) -- (21,17.667) -- (22,17) -- (38,1) -- (54,17) -- (55,17.667) -- (56,18) -- (57,18) -- (58,17.667) -- (59,17) -- (76,0);
+  \fill[red!80!black] (38,1) circle (0.6 and 0.35);
+\end{tikzpicture}
+\caption{The speed limit $\wrel$ of the 77-point instance: unit-slope ramps, caps with second difference $-1/3$, and a valley at $i=38$ (dot), where $\Delta_{38}(\wrel)=10/9>1$ for $\rho=0$. Shaded: the two ramps of the valley window.}
+\label{fig:profile}
+\end{figure}
+
+Take $h=1$, $A=1$, $J=9/5$ and index the $77$ grid points by $0,\dots,76$ (so $I=\{1,\dots,75\}$). Let
+\begin{equation}\label{eq:wrel}
+\wrel_i=\begin{cases} i, & 0\le i\le17,\\ 53/3, & i\in\{18,21\},\\ 18, & i\in\{19,20\},\\ 39-i, & 22\le i\le38,\\ \wrel_{76-i}, & 39\le i\le76,\end{cases}
+\end{equation}
+and $\wmax=\wrel$. Fig.~\ref{fig:profile} shows the profile.
+
+
+
+\begin{lemma}\label{lem:valley}
+Let $\rho\ge0$ and $u\in(0,1]$ with $v=u^{-1/2}\le10/9$. Then $(2+\rho)u+\tfrac95 v\le 2(1+\tfrac{9}{10}+\tfrac\rho2)$.
+\end{lemma}
+\begin{proof}
+Since $u=v^{-2}$, $5v^2\bigl((2+\rho)+\tfrac95-(2+\rho)v^{-2}-\tfrac95v\bigr)=(v-1)\bigl(5(2+\rho)(v+1)-9v^2\bigr)$. Here $v\ge1$, $5(2+\rho)(v+1)\ge20$ and $9v^2\le100/9<20$, so the product is nonnegative.
+\end{proof}
+
+\begin{theorem}\label{thm:disproof}
+For the instance \eqref{eq:wrel} with $h=A=1$, $J=9/5$, and every $\rho\in[0,1/250]$:
+(i)~with $\trel_i=(\wrel_i)^{-1/2}$ for $i\ne38$ and $\trel_{38}=(10-5\rho)/9$, the pair $(\wrel,\trel)$ is feasible for (R), and $\wrel$ violates the positive-jerk constraint at $i=38$;
+(ii)~with $c_k=k+\tfrac{9}{10}+\tfrac\rho2$, every feasible $w$ of (P) satisfies
+\begin{align*}
+f(w)-g(\trel)&\ge-\tfrac19+2\textstyle\sum_{k=1}^{16}\bigl(c_k^{-1/2}-(k+1)^{-1/2}\bigr)\\
+&\ge\DisproofBound>\tfrac1{500}.
+\end{align*}
+Hence $F^*-G^*>1/500$, and Conjecture~4.1 is false for $\rho=0$ and for every $\rho\in(0,1/250]$.
+\end{theorem}
+
+\begin{proof}
+(i) Box and end conditions hold by definition, and $|\wrel_{i+1}-\wrel_i|\in\{0,\tfrac13,\tfrac23,1\}$. For $i\ne38$ the second difference $\wrel_{i-1}-2\wrel_i+\wrel_{i+1}$ is $-1/3$ for $i\in\{17,\dots,22\}\cup\{54,\dots,59\}$ and $0$ otherwise, and $\wrel_i\le18$, so $|\Delta_i(\wrel)|\le(\tfrac13+\tfrac{18}{250})/\tfrac95=\NonValleyBound$. As $(\NonValleyBound)^2\cdot18<1$, $|\Delta_i(\wrel)|<1/\sqrt{18}\le\trel_i$. At $i=38$, $\Delta_{38}(\wrel)=(2-(2+\rho)+2)/\tfrac95=(10-5\rho)/9=\trel_{38}$, which is at least $499/450>1=1/\sqrt{\wrel_{38}}$.
+
+(ii) Let $w$ be feasible for (P) and $v=w_{38}^{-1/2}\ge1$. Split $f(w)-g(\trel)$ into the indices $i\le21$ and $i\ge55$, the valley $i=38$, and the pairs $(38-k,38+k)$, $k=1,\dots,16$. The first part is nonnegative since $w_i\le\wrel_i$, and the valley term is $v-\trel_{38}\ge1-\tfrac{10}9=-\tfrac19$. We claim $w_{37}+w_{39}\le2c_1=2(1+\tfrac9{10}+\tfrac\rho2)$. If $v\ge10/9$, then $w_{38}\le\tfrac{81}{100}$ and the acceleration bounds give $w_{37}+w_{39}\le2(w_{38}+1)\le\tfrac{181}{50}<\tfrac{19}5$. If $v<10/9$, the positive-jerk constraint at $38$ reads $w_{37}+w_{39}\le(2+\rho)w_{38}+\tfrac95v$, and Lemma~\ref{lem:valley} applies. By the acceleration bounds, $w_{38-k}+w_{38+k}\le w_{37}+w_{39}+2(k-1)\le2c_k$, so by Lemma~\ref{lem:jensen} and $\wrel_{38\pm k}=k+1$ the pair $k$ contributes at least $2c_k^{-1/2}-2(k+1)^{-1/2}$. This is the first inequality. For the second, $c_k\le k+\tfrac{451}{500}$, and with $Q=10^5$ the integers $(L_k,U_k)$ of the following table satisfy $L_k^2(500k+451)\le500Q^2$ and $Q^2\le U_k^2(k+1)$, so $c_k^{-1/2}-(k+1)^{-1/2}\ge(L_k-U_k)/Q$ (these are the integers of the Lean file; they are valid, not the tightest):
+\begin{center}\scriptsize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrr@{\hspace{14pt}}rrr@{}}\toprule
+$k$ & $L_k$ & $U_k$ & $k$ & $L_k$ & $U_k$\\\midrule
+\LUTableRows
+\bottomrule\end{tabular}
+\end{center}
+Since $\sum_k(L_k-U_k)=\PairSum$, the bound is at least $-\tfrac19+2\cdot5663/Q=\DisproofBound>\tfrac{900}{450000}=\tfrac1{500}$. Finally $G^*\le g(\trel)$.
+\end{proof}
+
+At $\rho=0$ the SOCP solver Clarabel \citep{Goulart2024} via CVXPY \citep{Diamond2016} gives $G^*=\GZero$, equal to $g(\trel)$ up to $\TrelSumDiff$, so $\wrel$ is itself a relaxed optimum, with positive-jerk violation $1/9$ at the valley. The closed-form bound of Theorem~\ref{thm:disproof}(ii) at $\rho=0$ is $\ClosedFormBoundZero$.
+
+\begin{remark}\label{rem:rho}
+In Sec.~4 of \citet{ConsoliniLocatelli2024}, $\rho=\rho(h)=o(h^2)>0$, and the constraint is said to be a correct discretization ``provided that $h$ is small''. Given any such function, choose $\theta>0$ with $\rho(\theta)\le1/250$ and apply the first scaling of Section~2 to \eqref{eq:wrel}: the instance with mesh $\theta$, $A=1/\theta$, $J=9/(5\theta^2)$ and $\rho=\rho(\theta)$ has $F^*-G^*>\theta/500$. So the counterexample does not depend on the choice of $\rho(\cdot)$, and the mesh can be as small as desired. The rescaled instance has $A$ and $J$ growing like $1/\theta$ and $1/\theta^2$; refining the mesh of one fixed path with $A$ and $J$ fixed is a different question: on the fixed path studied in Section~5.2 the computed optimum of (R) is feasible for (P) once $\kappa<1$.
+\end{remark}
+
+\section{The valley mechanism for every $\kappa\in(1,2)$}
+
+Normalize $h=1$ and the valley limit to $1$, and write $A=\sigma$ and $J=\kappa\sigma$, so that $\kappa=hJ/(A\sqrt{\wmax_r})$ is the ratio at the valley index $r$ and $\sigma=hA/\wmax_r$ measures the mesh relative to the valley. For $m\ge1$ put $S_m=\sum_{k=1}^m(1+k\sigma)^{-3/2}$ and $R_m=\tfrac12\kappa\sigma S_m$.
+
+\begin{theorem}\label{thm:window}
+Let $h=1$, $\rho=0$, $A=\sigma>0$, $J=\kappa\sigma$ with $0<\kappa<2$. Suppose that for some $r$ and $m$ with $2\le r-m$ and $r+m\le n-1$: (a) $\wmax_r=1$ and $\wmax_{r\pm k}=1+k\sigma$ for $1\le k\le m$; (b) $\wmax$ satisfies the acceleration constraints, and both jerk constraints of (P) at every $i\in I\setminus\{r\}$. Let $\bar t_i=(\wmax_i)^{-1/2}$ for $i\ne r$ and $\bar t_r=2/\kappa$. Then $(\wmax,\bar t)$ is feasible for (R), $\wmax$ violates the positive-jerk constraint at $r$, and
+\[
+F^*-G^*\ \ge\ \min\Bigl\{\tfrac{2-\kappa}{\kappa}(R_m-1),\ S_m\bigl(1-\tfrac{\kappa^2}4\bigr)\Bigr\}.
+\]
+In particular $G^*<F^*$ whenever $R_m>1$.
+\end{theorem}
+
+\begin{proof}
+Feasibility of $(\wmax,\bar t)$ off $r$ is (b). At $r$, $\Delta_r(\wmax)=2\sigma/(\kappa\sigma)=2/\kappa>1=(\wmax_r)^{-1/2}$, so $\bar t_r$ satisfies the three epigraph constraints and the positive-jerk constraint fails.
+Let $w$ be feasible for (P), $u=w_r\in(0,1]$, $v=u^{-1/2}\ge1$ and $s=(w_{r-1}+w_{r+1})/2$. Indices outside $\{r-m,\dots,r+m\}$ contribute $w_i^{-1/2}-(\wmax_i)^{-1/2}\ge0$ to $f(w)-g(\bar t)$, and the valley contributes $v-2/\kappa$. For the pair $(r-k,r+k)$ the acceleration bounds give $w_{r-k}+w_{r+k}\le2(s+(k-1)\sigma)$, so by Lemma~\ref{lem:jensen} its contribution is at least $2y'^{-1/2}-2y^{-1/2}$ with $y'=s+(k-1)\sigma$ and $y=1+k\sigma$. Since $x\mapsto2x^{-1/2}$ is convex with derivative $-x^{-3/2}$, $2y'^{-1/2}\ge2y^{-1/2}+(y-y')y^{-3/2}$, and $y-y'=1+\sigma-s=:d$ does not depend on $k$. Hence $f(w)-g(\bar t)\ge v-\tfrac2\kappa+d\,S_m$.
+The acceleration bounds at $r$ give $s\le u+\sigma$, and the positive-jerk constraint at $r$ gives $2s-2u\le J/\sqrt u=\kappa\sigma v$. Therefore $d\ge\max\{1-v^{-2},\ 1+\sigma-v^{-2}-\tfrac12\kappa\sigma v\}$. If $v\ge2/\kappa$, the first term gives $f(w)-g(\bar t)\ge S_m(1-v^{-2})\ge S_m(1-\kappa^2/4)$. If $1\le v\le2/\kappa$, the second gives $f(w)-g(\bar t)\ge\psi(v):=v-\tfrac2\kappa+S_m(1+\sigma-v^{-2}-\tfrac12\kappa\sigma v)$. As $\psi''(v)=-6S_mv^{-4}<0$, $\psi$ is concave and $\psi(v)\ge\min\{\psi(1),\psi(2/\kappa)\}$, where $\psi(1)=-\tfrac{2-\kappa}{\kappa}+\tfrac{2-\kappa}{2}\sigma S_m=\tfrac{2-\kappa}{\kappa}(R_m-1)$ and $\psi(2/\kappa)=S_m(1-\tfrac{\kappa^2}{4})$. Taking the infimum over $w$ and using $G^*\le g(\bar t)$ proves the bound.
+\end{proof}
+
+Speed limits satisfying (a) and (b) are easy to build. For $\kappa\in(1,2)$, $\sigma\in(0,1]$, $m,q\ge1$ and $T=1+m\sigma$, let $W(\kappa,\sigma,m,q)$ be the symmetric profile whose values, read from the valley $1$ outward on each side, are: the ramp $1+\sigma,\dots,1+m\sigma$; the cap $T+\sigma\sum_{l=1}^{j}(1-l/q)$ for $j=1,\dots,2q-1$, which rises to $T+\sigma(q-1)/2$ and returns to $T$; the descent $T-\sigma,T-2\sigma,\dots$ down to its last positive value $\eta\in(0,\sigma]$; and the end value $0$. The instance \eqref{eq:wrel} is $W(\tfrac95,1,16,3)$.
+
+\begin{corollary}\label{cor:window}
+Let $\rho=0$.
+(i) If $T+\sigma(q-1)/2\le\kappa^2q^2$ (for instance if $q\ge T+1$), then $\wmax=W(\kappa,\sigma,m,q)$ satisfies (a) and (b) of Theorem~\ref{thm:window}.
+(ii) $\kappa\bigl[(1+\sigma)^{-1/2}-(1+(m+1)\sigma)^{-1/2}\bigr]<R_m<\kappa$.
+(iii) For every $\kappa\in(1,2)$ there are $\sigma,m,q$ such that $W(\kappa,\sigma,m,q)$ has $G^*<F^*$. The certificate of Theorem~\ref{thm:window} never applies when $\kappa\le1$.
+\end{corollary}
+
+\begin{proof}
+(i) Read outward from the valley, the increments are $\sigma$ on the ramp, $\sigma(1-j/q)$ on the cap ($j=1,\dots,2q-1$), $-\sigma$ on the descent and $-\eta$ at the end, all of absolute value at most $\sigma=A$. The second differences are $2\sigma$ at the valley, $0$ on the ramps and the descent, $-\sigma/q$ at the $2q$ points from the top of the ramp to the start of the descent, and $\sigma-\eta\in[0,\sigma)$ at the point of value $\eta$. With $h=1$ and $\rho=0$ both jerk constraints at $i$ read $|w_{i-1}-2w_i+w_{i+1}|\le\kappa\sigma/\sqrt{w_i}$. On the cap $\sqrt{w_i}\le\sqrt{T+\sigma(q-1)/2}\le\kappa q$, and at the point of value $\eta$ we have $\eta\le\sigma\le1<\kappa^2$. If $q\ge T+1$, then $\kappa^2q^2\ge q^2\ge qT+q\ge T+\sigma(q-1)/2$.
+(ii) As $x\mapsto(1+x)^{-3/2}$ decreases, $\int_{k\sigma}^{(k+1)\sigma}<\sigma(1+k\sigma)^{-3/2}<\int_{(k-1)\sigma}^{k\sigma}$. Summing over $k$ gives $2[(1+\sigma)^{-1/2}-(1+(m+1)\sigma)^{-1/2}]<\sigma S_m<\int_0^\infty(1+x)^{-3/2}dx=2$.
+(iii) For $\kappa>1$, choose $\sigma$ small and then $m$ large so that the bracket in (ii) exceeds $1/\kappa$; then $R_m>1$, and (i) and Theorem~\ref{thm:window} apply. If $\kappa\le1$, then $R_m<1$ by (ii).
+\end{proof}
+
+So the certificate needs $\kappa\in(1,2)$, long ramps ($R_m>1$) and a wide enough cap (Corollary~\ref{cor:window}(i)). By (ii), $R_m>1$ needs a small $\sigma=hA/w_{\rm v}$ when $\kappa$ is near $1$: for $\sigma=1$, $S_m<\zeta(3/2)-1$, so $R_m<1$ when $\kappa\le1.24$. (With $A$ and $w_{\rm v}$ fixed this means a small $h$ and $J=\kappa A\sqrt{w_{\rm v}}/h$; cf.\ Remark~\ref{rem:rho}.) For $W(\tfrac95,1,16,3)$, $R_{16}=\RSixteen$ and Theorem~\ref{thm:window} gives $F^*-G^*\ge\CertSeventySeven$. Closer to $\kappa=1$, $W(\ExKappa,\ExAlpha,\ExM,\ExQ)$ has $n=\ExN$, $R_m=\ExR$ and certified gap at least $\ExCert$; a global branch-and-bound (described in the Verification section) gives $F^*-G^*=\ExGap$.
+
+\textbf{Several valleys.} The certified gaps of disjoint valleys add. Let $C_p$ be $(\wrel_0,\dots,\wrel_{37})$, then $p\ge1$ copies of $(\wrel_{38},\dots,\wrel_{74})$ (valley, ramp, cap, descent to $2$), then $(\wrel_{75},\wrel_{76})=(1,0)$; so $C_1=\wrel$, $n=37p+40$, and the valleys lie at $38+37j$, $0\le j<p$. Every non-valley index of $C_p$ has the neighbourhood values of a non-valley index of $\wrel$, so Theorem~\ref{thm:disproof}(i) holds with $\trel_i=(10-5\rho)/9$ at each valley, and the proof of (ii) applies to each of the disjoint windows $\{r-16,\dots,r+16\}$, all other indices contributing $\ge0$. Hence $F^*-G^*>p/500=(n-40)/18500$ for $\rho\in[0,1/250]$. The relative gap stays small: at $\rho=0$, branching at every valley with the disjunction of Section~6 ($2^p$ SOCPs, all branch optima feasible for (P)) gives numerically $F^*-G^*=p\cdot\GapZero$ to $10^{-7}$ for $p\le3$, that is $\ChainGapThree$ or $\ChainRelGapThree\%$ of $F^*$ at $p=3$; as $F^*$ also grows by a constant per copy, the relative gap tends to $\ChainRelGapLimit\%$.
+
+\section{When the relaxation is exact}
+
+\subsection{Structure of relaxed optima}
+
+\citet[Props.~5.1, 5.2]{ConsoliniLocatelli2024} prove, for $\rho>0$ and $h$ small, that optimal solutions of (R) satisfy all negative-jerk constraints and violate a positive-jerk constraint only where $w^*_i=\wmax_i$. Their proof of the first statement uses two properties of dual optima \citep[Sec.~6.2, Obs.~6.2]{ConsoliniLocatelli2024}; we prove both here, for every $\rho\ge0$. Keep the box constraints in the domain $D=\{(w,t):w_1=w_n=0,\ 0<w_i\le\wmax_i\ (i\in I)\}$; points with some $w_i=0$, $i\in I$, are infeasible for (R) because $t_i\ge h/\sqrt{w_i}$. Attach multipliers $\lambda_i,\gamma_i,\mu_i\ge0$ to $t_i\ge\Delta_i(w)$, $t_i\ge-\Delta_i(w)$, $t_i\ge h/\sqrt{w_i}$ ($i\in I$), and $\alpha_i,\beta_i\ge0$ to $w_{i+1}-w_i\le hA$, $w_i-w_{i+1}\le hA$ ($1\le i\le n-1$); set $\lambda_1=\gamma_1=\lambda_n=\gamma_n=0$. Collecting the coefficient of each $w_i$, the Lagrangian is
+\begin{align*}
+L={}&\textstyle\sum_{i\in I}\bigl[(1-\lambda_i-\gamma_i-\mu_i)t_i+\Gamma_iw_i+\mu_ih/\sqrt{w_i}\bigr]\\
+&\textstyle-hA\sum_i(\alpha_i+\beta_i),\\
+\Gamma_i={}&\tfrac{1}{hJ}\bigl(\lambda_{i-1}-(2+\rho)\lambda_i+\lambda_{i+1}\bigr)\\
+&-\tfrac{1}{hJ}\bigl(\gamma_{i-1}-(2+\rho)\gamma_i+\gamma_{i+1}\bigr)\\
+&+\beta_i-\alpha_i-\beta_{i-1}+\alpha_{i-1},
+\end{align*}
+which is the dual of \citet[(25)]{ConsoliniLocatelli2024}. (R) is convex and satisfies Slater's condition: $w_i=c\min(i-1,n-i)$ with $0<c<hA$ small enough that $w_i<\wmax_i$, and $t_i>\max\{h/\sqrt{w_i},|\Delta_i(w)|\}$, is a relative interior point of $D$ at which every inequality is strict. Let $g_0$ be its objective value. If $(w,t)$ is feasible with $g(t)\le g_0$, then all $t_j\ge0$, so $t_i\le g_0$ and $w_i\ge(h/g_0)^2$ for $i\in I$; this sublevel set is closed and bounded and $g$ is continuous, so (R) has an optimal solution and its optimal set is compact. Strong duality holds, a dual optimum exists, and for any primal optimum $(w^*,t^*)$ and dual optimum $\omega^*$, complementary slackness holds and $(w^*,t^*)$ minimizes $L(\cdot,\omega^*)$ over $D$ \citep[Secs.~5.2.3 and~5.5.2]{Boyd2004}.
+
+\begin{lemma}\label{lem:dual}
+Let $(w^*,t^*)$ be optimal for (R) and $\omega^*$ optimal for its dual. Then $\mu^*_i=1-\lambda^*_i-\gamma^*_i$ for $i\in I$, and
+(i) $\lambda^*_i\gamma^*_i=0$ for all $i\in I$;
+(ii) no $i\in I$ has $\lambda^*_i+\gamma^*_i=1$ and $\Gamma_i>0$ (with $\Gamma_i$ evaluated at $\omega^*$).
+\end{lemma}
+\begin{proof}
+$L$ is linear in $t$, so the dual function is finite at $\omega^*$ only if $1-\lambda^*_i-\gamma^*_i-\mu^*_i=0$. (i) If $\lambda^*_i>0$ and $\gamma^*_i>0$, complementary slackness gives $t^*_i=\Delta_i(w^*)=-\Delta_i(w^*)$, so $t^*_i=0<h/\sqrt{w^*_i}$, which is infeasible. (ii) After eliminating $t$, $L(\cdot,\omega^*)$ is a constant plus $\sum_{i\in I}\phi_i(w_i)$ with $\phi_i(x)=\Gamma_ix+\mu^*_ih/\sqrt x$, each depending on one variable ranging over $(0,\wmax_i]$; so $w^*_i$ minimizes $\phi_i$ on $(0,\wmax_i]$. If $\mu^*_i=0$ and $\Gamma_i>0$, then $\phi_i(w^*_i/2)<\phi_i(w^*_i)$, a contradiction.
+\end{proof}
+
+\begin{theorem}\label{thm:structure}
+Let $\rho\ge0$ with $\rho\,(\wmax_i)^{3/2}<h^2J$ for all $i\in I$ (for example $\rho=0$).
+(a) Every optimal solution of (R) satisfies all negative-jerk constraints.
+(b) An optimal solution of (R) that maximizes $\sum_iw_i$ over the optimal set violates the positive-jerk constraint at $i$ only if $w^*_i=\wmax_i$.
+\end{theorem}
+
+\begin{proof}
+(a) Let $(w^*,t^*)$ be optimal for (R) and $\omega^*$ optimal for the dual, and suppose $-\Delta_q(w^*)>h/\sqrt{w^*_q}$ for some $q$. Then $t^*_q>h/\sqrt{w^*_q}$ and $t^*_q>0>\Delta_q(w^*)$, so complementary slackness gives $\mu^*_q=\lambda^*_q=0$, i.e.\ $\gamma^*_q=1$. Let $r$ be the smallest index with $\gamma^*_r=1$. Then $\lambda^*_r=0$ by Lemma~\ref{lem:dual}(i), and $\gamma^*_r>0$ gives $t^*_r=-\Delta_r(w^*)$; as $t^*_r\ge h/\sqrt{w^*_r}$,
+\[
+(w^*_r-w^*_{r+1})-(w^*_{r-1}-w^*_r)\ge h^2J/\sqrt{w^*_r}-\rho w^*_r>0,
+\]
+where the last step uses $\rho(w^*_r)^{3/2}\le\rho(\wmax_r)^{3/2}<h^2J$. Hence $w^*_{r-1}-w^*_r<w^*_r-w^*_{r+1}\le hA$ and $w^*_{r+1}-w^*_r<w^*_r-w^*_{r-1}\le hA$, so complementary slackness gives $\beta^*_{r-1}=\alpha^*_r=0$, and
+\begin{align*}
+\Gamma_r&=\tfrac{\lambda^*_{r-1}+\lambda^*_{r+1}}{hJ}+\tfrac{(2+\rho)-\gamma^*_{r-1}-\gamma^*_{r+1}}{hJ}+\beta^*_r+\alpha^*_{r-1}\\
+&\ge\tfrac{1-\gamma^*_{r-1}}{hJ}>0,
+\end{align*}
+because $\gamma^*_{r+1}\le1$ (as $\mu^*_{r+1}\ge0$) and, by the choice of $r$, $\gamma^*_{r-1}<1$ (also when $r=2$, as $\gamma_1=0$). Thus $\lambda^*_r+\gamma^*_r=1$ and $\Gamma_r>0$, contradicting Lemma~\ref{lem:dual}(ii).
+(b) The optimal set is nonempty and compact (shown before Lemma~\ref{lem:dual}), so a maximizer of $\sum_iw_i$ exists. Suppose $\Delta_r(w^*)>h/\sqrt{w^*_r}$ and $w^*_r<\wmax_r$. Then $t^*_r=\Delta_r(w^*)$ and $(w^*_{r-1}-w^*_r)-(w^*_r-w^*_{r+1})=hJ\Delta_r(w^*)+\rho w^*_r>0$, so $w^*_r-w^*_{r\pm1}<hA$. For small $\delta>0$, raising $w_r$ by $\delta$ keeps the box and acceleration constraints, lowers $t_r=\Delta_r$ by $(2+\rho)\delta/(hJ)$ and raises $t_{r\pm1}$ by at most $\delta/(hJ)$ each, so the objective does not increase. This optimal point has a larger $\sum_iw_i$, a contradiction.
+\end{proof}
+
+Part (b) does not use the hypothesis on $\rho$. For $\rho>0$ it holds for every optimal solution, as the objective then strictly decreases \citep[Prop.~5.2]{ConsoliniLocatelli2024}. At $\rho=0$ the optimal set of (R) need not be a singleton.
+
+\subsection{The greatest element and exactness}
+
+Let $\cS$ be the set of $w\in\R^n$ with $w_1=w_n=0$, $0\le w_i\le\wmax_i$, the acceleration constraints, and $(2+\rho)w_i-w_{i-1}-w_{i+1}\le h^2J/\sqrt{w_i}$ for every $i\in I$ with $w_i>0$ (the negative-jerk constraint; it is void when $w_i=0$).
+
+\begin{lemma}[\citealp{ChenDing2026}, Thm.~1]\label{lem:lattice}
+$\cS$ is compact and closed under componentwise maximum. It has a greatest element $\bh$, and $\bh_i>0$ for $i\in I$.
+\end{lemma}
+
+\begin{proof}
+$\cS$ is bounded, and closed because the negative-jerk inequality is continuous where $w_i>0$ and void where $w_i=0$. Let $u,v\in\cS$ and $z=\max(u,v)$. Box and end conditions are clear, and $|z_{i+1}-z_i|\le hA$ since a maximum of two sequences with steps at most $hA$ has steps at most $hA$. If $z_i=u_i>0$, then $z_{i\pm1}\ge u_{i\pm1}$ gives $(2+\rho)z_i-z_{i-1}-z_{i+1}\le(2+\rho)u_i-u_{i-1}-u_{i+1}\le h^2J/\sqrt{z_i}$; the case $z_i=v_i$ is the same. For each $j$ choose $w^{(j)}\in\cS$ maximizing $w_j$ over $\cS$; then $\bh=\max_jw^{(j)}\in\cS$ and $w\le\bh$ for all $w\in\cS$. Finally, $w_i=c\min(i-1,n-i)$ lies in $\cS$ for small $c>0$, so $\bh_i>0$ on $I$.
+\end{proof}
+
+\begin{lemma}\label{lem:contact}
+If $i\in I$ and $\bh_i<\wmax_i$, then $\Delta_i(\bh)\le h/\sqrt{\bh_i}$.
+\end{lemma}
+
+\begin{proof}
+Suppose $\Delta_i(\bh)>h/\sqrt{\bh_i}$. Then $(\bh_{i-1}-\bh_i)-(\bh_i-\bh_{i+1})=hJ\Delta_i(\bh)+\rho\bh_i>0$, so $\bh_i-\bh_{i\pm1}<hA$. For small $\delta>0$, $\bh+\delta e_i$ satisfies the box and acceleration constraints, its negative-jerk value at $i$ stays negative, and its negative-jerk values at $i\pm1$ decrease. So $\bh+\delta e_i\in\cS$, contradicting the maximality of $\bh$.
+\end{proof}
+
+\begin{theorem}\label{thm:bhat}
+Let $\rho\ge0$ with $\rho(\wmax_i)^{3/2}<h^2J$ for all $i\in I$. If $\Delta_i(\bh)\le h/\sqrt{\bh_i}$ for all $i\in I$, then $G^*=F^*=f(\bh)$, every optimal solution of (R) equals $(\bh,(h/\sqrt{\bh_i})_i)$, and $\bh$ is the unique optimal solution of (P).
+\end{theorem}
+
+\begin{proof}
+By Lemma~\ref{lem:lattice} and the hypothesis, $\bh$ is feasible for (P), so $f(\bh)\ge F^*$. Let $(w^*,t^*)$ be optimal for (R) (one exists, Section~5.1). Each $w^*_i$, $i\in I$, is positive since $t^*_i\ge h/\sqrt{w^*_i}$ is finite, and by Theorem~\ref{thm:structure}(a) $w^*\in\cS$, so $w^*\le\bh$. Hence
+\begin{align*}
+G^*&=\textstyle\sum_it^*_i\ge\sum_ih/\sqrt{w^*_i}\ge\sum_ih/\sqrt{\bh_i}\\
+&=f(\bh)\ge F^*\ge G^*.
+\end{align*}
+All inequalities are equalities; as $x\mapsto h/\sqrt x$ is strictly decreasing and $w^*\le\bh$, this forces $w^*=\bh$ and $t^*_i=h/\sqrt{\bh_i}$. Any optimal $w$ of (P) lies in $\cS$, so $w\le\bh$ and $f(w)=f(\bh)$, which again forces $w=\bh$.
+\end{proof}
+
+\begin{corollary}\label{cor:bhat}
+Let $\rho$ be as in Theorem~\ref{thm:bhat}. Suppose that every $i\in I$ satisfies (i) $\wmax_{i-1}-(2+\rho)\wmax_i+\wmax_{i+1}\le h^2J/\sqrt{\wmax_i}$ or (ii) $\kappa_i\ge2$. Then the conclusions of Theorem~\ref{thm:bhat} hold. In particular they hold if $\wmax$ satisfies all positive-jerk constraints, and if $\kappa_i\ge2$ for all $i\in I$.
+\end{corollary}
+
+\begin{proof}
+By Lemma~\ref{lem:contact} it suffices to check the positive-jerk constraint of $\bh$ at indices with $\bh_i=\wmax_i$. There $\bh_{i\pm1}\le\wmax_{i\pm1}$ gives $hJ\Delta_i(\bh)\le\wmax_{i-1}-(2+\rho)\wmax_i+\wmax_{i+1}$, which is at most $h^2J/\sqrt{\wmax_i}$ under (i); and the acceleration bounds give $hJ\Delta_i(\bh)\le(\bh_{i-1}-\bh_i)+(\bh_{i+1}-\bh_i)\le2hA\le h^2J/\sqrt{\wmax_i}$ under (ii).
+\end{proof}
+
+The sufficient condition of \citet[Cor.~5.1]{ConsoliniLocatelli2024} is case (i) for all $i$, with $\rho=\rho(h)=o(h^2)$; for $h$ small this $\rho$ satisfies $\rho(\wmax_i)^{3/2}<h^2J$, so Corollary~\ref{cor:bhat} contains it in their setting, and adds $\rho=0$ and uniqueness. Case (ii) is sharp in $\kappa$: by Corollary~\ref{cor:window} the window instances have $\kappa_r<2$ arbitrarily close to $2$ and $G^*<F^*$. Combining Theorem~\ref{thm:bhat}, Lemma~\ref{lem:contact} and Corollary~\ref{cor:bhat}: if $G^*<F^*$, then some $i\in I$ has $\bh_i=\wmax_i$, $\Delta_i(\bh)>h/\sqrt{\bh_i}$ and $\kappa_i<2$. We conjecture that the lower end of this window is $1$.
+
+\begin{conjecture}\label{conj:K}
+Let $\rho=0$. If $G^*<F^*$, then $1<\kappa_i<2$ for some $i\in I$ with $\bh_i=\wmax_i$ and $\Delta_i(\bh)>h/\sqrt{\bh_i}$.
+\end{conjecture}
+
+\begin{table}[t]
+\caption{Relaxed optima on $\RandTotal$ random instances ($h=1$, $\rho=0$). ``(R) viol.'': instances whose computed optimum of (R) violates a positive-jerk constraint by more than $10^{-5}$ (relative); ``$\bh$ viol.'': instances whose $\bh$ violates one. A computed optimum without violation is feasible for (P), so $G^*=F^*$ to solver accuracy; at $\rho=0$ this does not show that \emph{every} optimum of (R) is feasible. The first three families use the distributions of \citet[Sec.~8.2]{ConsoliniLocatelli2024} with $n=200$.}
+\label{tab:random}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}\toprule
+family & instances & (R) viol. & $\bh$ viol.\\\midrule
+\RandRows
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{A fixed path refined: $s_f=80$, $A=1$, $J=1.8$, $\rho=0$; speed limit $1$ at $s=40$, $0$ at the end points and $1000$ at all other grid points; $\kappa=hJ$ at the valley. ``viol.'': largest positive-jerk violation $\Delta_i-h/\sqrt{w_i}$ of the computed optimum of (R); ``exact'': at most $10^{-6}$ (as in Table~\ref{tab:random}).}
+\label{tab:mesh}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrcc@{}}\toprule
+$n$ & $h$ & $\kappa$ & $G^*$ & viol. & $\bh$ infeasible\\\midrule
+\MeshRows
+\bottomrule\end{tabular}
+\end{table}
+
+The evidence for Conjecture~\ref{conj:K} is numerical. In Table~\ref{tab:random}, $\RandViol$ of $\RandTotal$ computed relaxed optima are infeasible for (P); each violation is at an index with $w^*_i=\wmax_i=\bh_i$ where $\bh$ also violates, with $\kappa_i\in[\KapMin,\KapMax]$, and none at $\kappa_i\le1$, although the last three families sample $\kappa_i$ in $[0.2,3]$. The largest relative negative-jerk violation, $\NegMax$, is at solver accuracy (Theorem~\ref{thm:structure}(a)). $\bh$ is often infeasible while the computed optimum is feasible, so Theorem~\ref{thm:bhat} is far from necessary. In the random families of \citet{ConsoliniLocatelli2024}, low limits are flanked by other low limits or by long plateaus, so the long saturated ramps beside an isolated valley that Theorem~\ref{thm:window} needs are rare, consistent with their tests finding no failure. Table~\ref{tab:mesh} refines the mesh of one path with an isolated valley: violations occur only for $1<\kappa<2$, and not for all such $\kappa$ (exactness also depends on the ramp lengths; at $n=101$ the computed optimum is feasible although $\bh$ is not); once $\kappa<1$ the computed optimum is feasible.
+
+\section{A branching rule}
+
+\begin{proposition}\label{prop:branch}
+Let $i\in I$ with $\kappa_i<2$, $u_*=(hJ/(2A))^2$, $\chi(u)=(2+\rho)u+h^2J/\sqrt u$ and $M_i=\max\{\chi(u_*),\chi(\wmax_i)\}$. Every feasible $w$ of (P) satisfies $w_i\le u_*$ or $w_{i-1}+w_{i+1}\le M_i$. Moreover $M_i=\chi(\wmax_i)$ if and only if $hA\le(1+\rho/2)\bigl(\wmax_i+\tfrac{hJ}{2A}\sqrt{\wmax_i}\bigr)$.
+\end{proposition}
+
+\begin{proof}
+$\kappa_i<2$ means $u_*<\wmax_i$. If $w_i>u_*$, the positive-jerk constraint gives $w_{i-1}+w_{i+1}\le\chi(w_i)$, and $\chi$ is convex on $(0,\infty)$ ($\chi''(u)=\tfrac34h^2Ju^{-5/2}>0$), so $\chi(w_i)\le\max\{\chi(u_*),\chi(\wmax_i)\}$ on $[u_*,\wmax_i]$. For the second claim, $\chi(u_*)=(2+\rho)u_*+2hA$ and $h^2J=2hA\sqrt{u_*}$, so $\chi(\wmax_i)-\chi(u_*)=(\sqrt{\wmax_i}-\sqrt{u_*})\bigl[(2+\rho)(\sqrt{\wmax_i}+\sqrt{u_*})-2hA/\sqrt{\wmax_i}\bigr]$, whose sign is that of the bracket.
+\end{proof}
+
+
+
+As the positive-jerk boundary is convex, the disjunction is linear, and either inequality added to (R) gives an SOCP. In the first branch the new limit $u_*$ has ratio $2$ at $i$; in the second, if $M_i=\chi(\wmax_i)$, a branch optimum with $w_i=\wmax_i$ meets the positive-jerk constraint at $i$. Violations may move to other indices, so in general this is a branching rule inside a branch-and-bound. For the instance \eqref{eq:wrel} at $i=38$ ($u_*=0.81$, $M_{38}=\chi(1)$) both branch optima are feasible for (P) to $10^{-8}$, so two SOCP solves numerically certify $F^*=\BTwoZero$ at $\rho=0$ (the other branch gives $\BOneZero$); then $F^*-G^*=\GapZero$ ($\RelGapZero\%$ of $F^*$), and the bound of Theorem~\ref{thm:disproof} is $\BoundShare\%$ of this gap. The same two solves give $F^*-G^*=\GapSmall$ at $\rho=10^{-4}$ and $\GapMax$ at $\rho=1/250$.
+
+\section{Verification}\label{sec:verification}
+
+The Lean~4 file \texttt{RelaxationGapCertificate.lean} \citep{deMoura2021} formalizes Theorem~\ref{thm:disproof} over an arbitrary ordered field: the acceleration and non-valley jerk bounds of $\wrel$, the violation at $i=38$, and $g(\trel)+1/500<f(w)$ for every $w$ with $w\le\wrel$, the acceleration bounds and the positive-jerk constraint at $38$ (a subset of the constraints of (P)), for all $\rho\in[0,1/250]$. \texttt{ExactnessRegimes.lean} formalizes the scaling invariance, the inequality used in Corollary~\ref{cor:bhat}(ii), and Proposition~\ref{prop:branch}. Both files compiled with Lean~4.36.0 on 14 December 2026, using only the standard axioms; they have not been recompiled since, and their statements are unchanged. The Lean proof organises the case $v\ge10/9$ of Theorem~\ref{thm:disproof}(ii) differently. The other results are not formalized.
+
+A separately written script checks all rational claims of Theorem~\ref{thm:disproof}, the hypotheses of Corollary~\ref{cor:window}(i) for both window instances and the structure of $C_p$ in exact arithmetic, and writes every number printed here to a file that the \LaTeX{} source includes. It solves (R) with CVXPY and Clarabel (tolerance $10^{-11}$; re-solves at $10^{-10}$ agree to $10^{-8}$), computes $\bh$ by monotone iteration, and solves (P) globally by a spatial branch-and-bound with secant cuts on the positive-jerk constraints ($\BnbNodes$ nodes for \eqref{eq:wrel}, confirming $F^*=\BTwoZero$). For \eqref{eq:wrel} and Table~\ref{tab:mesh} the values agree with an earlier, separately written program. Values of $G^*$ and $F^*$ are numerical; the gaps in Theorems~\ref{thm:disproof} and~\ref{thm:window} are proved.
+
+\section{Conclusion}
+
+Conjecture~4.1 of \citet{ConsoliniLocatelli2024} is false, with and without regularization. In an explicit family of instances at $\rho=0$, a sharp speed valley flanked by acceleration-saturated ramps produces a strict gap for every valley ratio $\kappa\in(1,2)$, provided $\sigma=hA/w_{\rm v}$ is small enough for the ramps to be long ($R_m>1$) and the cap is wide enough (Corollary~\ref{cor:window}(i)).
+
+\textbf{Implications for practice.} The gaps we found are small ($\RelGapZero\%$ of the travel time for \eqref{eq:wrel}), the ``small percentage gap'' that \citet[Sec.~9]{ConsoliniLocatelli2024} expect where the relaxation is not exact; we do not claim a practical failure of the method. The relaxation remains a valid lower bound and their algorithm remains correct: if $w^*$ is infeasible, their Step~3 runs a local solver from $w^*$, whose profile $\hat w$ gives the bracket $[G^*,f(\hat w)]$. On \eqref{eq:wrel}, SciPy's SLSQP and trust-constr (the latter only with tight tolerances), started at $w^*$, both reach $f(\hat w)=\LocalZero=F^*$ (IPOPT, which they use, was not tested); a local solver could also stop elsewhere: the other branch optimum of Section~6, feasible for (P), is $\BOneRel\%$ above $F^*$. What fails is the expectation that, with constant bounds, the fallback is never needed; the contribution is not the size of the gap but a corrected conjecture, a certified map of where it fails, and a test under which the SOCP is provably exact. Exposed are paths with a sharp, isolated speed drop between long acceleration-saturated stretches. Every failure we found has $1<\kappa<2$ at the drop, that is, a mesh $A\sqrt{w_{\rm v}}/J<h<2A\sqrt{w_{\rm v}}/J$; for $\rho$ as in Theorem~\ref{thm:bhat} the bound $\kappa<2$ is proved necessary (Section~5.2), $\kappa>1$ is only conjectured (Conjecture~\ref{conj:K}), and the window is not sufficient (Table~\ref{tab:mesh}, $n=101$).
+
+\textbf{What is guaranteed.} For $\rho$ as in Theorem~\ref{thm:bhat}, exactness with a unique optimum is guaranteed in advance when $\bh$ is feasible, for instance when $\kappa_i\ge2$ at every grid point (a one-line pre-check), or only at the indices with $\bh_i=\wmax_i$ (Lemma~\ref{lem:contact} and the proof of Corollary~\ref{cor:bhat}). When the check fails, Proposition~\ref{prop:branch} gives a valid branching rule that can close the bracket.
+
+Open questions: prove Conjecture~\ref{conj:K}; characterize exactness within $1<\kappa<2$, at least for a single symmetric valley; extend Theorem~\ref{thm:window} to $\rho>0$; and decide whether the continuous-time relaxation is exact, as Table~\ref{tab:mesh} suggests.
+
+\section*{Data availability}
+
+The Lean files and the script \texttt{verify\_paper.py} with its supporting code are at \url{https://github.com/nathanorlandogowda/jerk-speed-planning-gap} (release v1.2) and archived on Zenodo (concept DOI 10.5281/zenodo.25179493). Earlier versions v1.0 and v1.1 (14 December 2026), with different titles and more material, are public under the same concept DOI.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+
+Generative AI did substantial research work here, not only language editing. During the preparation of this work the author used Gemini Neon (Google; the product name shown in the interface, no version number available), on 13--14 December 2026, in order to search for a counterexample: it found the 77-point instance and produced the first versions of the proofs, the verification code, the Lean~4 formalization and a first draft. The author used Claude Opus 5.5 (Anthropic) in order to audit these results: it corrected and extended the proofs, wrote the verification programs used here, carried out the literature search and wrote the present manuscript. The author used Claude Sonnet 5.5 (Anthropic) in order to review drafts as a simulated referee. The author directed the work, checked and reviewed the correctness of the results (independent review) and takes full responsibility. The verification of record does not rest on trust in the AI tools: the claims of Theorem~\ref{thm:disproof} are checked by the Lean~4 kernel and in exact rational arithmetic, and every number is recomputed by the public script of Section~\ref{sec:verification}. The AI tools are not authors. After using these tools, the author reviewed and edited the content as needed and takes full responsibility for the content of the publication.
+
+\begin{thebibliography}{99}
+
+\bibitem[Ardizzoni et~al.(2025a)]{Ardizzoni2025}
+Ardizzoni, S., Consolini, L., Laurini, M., \& Locatelli, M. (2025a).
+Speed planning by minimizing travel time and energy consumption.
+\textit{EURO Journal on Computational Optimization}, 13, 100112.
+
+\bibitem[Ardizzoni et~al.(2025b)]{ArdizzoniHidden2025}
+Ardizzoni, S., Consolini, L., Laurini, M., \& Locatelli, M. (2025b).
+Hidden convexity property of a speed planning problem.
+arXiv:2503.09424v2 [math.OC].
+
+\bibitem[Bobrow et~al.(1985)]{Bobrow1985}
+Bobrow, J.~E., Dubowsky, S., \& Gibson, J.~S. (1985).
+Time-optimal control of robotic manipulators along specified paths.
+\textit{The International Journal of Robotics Research}, 4(3), 3--17.
+
+\bibitem[Boyd \& Vandenberghe(2004)]{Boyd2004}
+Boyd, S., \& Vandenberghe, L. (2004).
+\textit{Convex optimization}.
+Cambridge University Press.
+
+\bibitem[Chen \& Ding(2026)]{ChenDing2026}
+Chen, Y., \& Ding, Y. (2026).
+Fast jerk-limited time-optimal path parameterization with global optimality certificates.
+arXiv:2612.21150 [cs.RO].
+
+\bibitem[Consolini \& Locatelli(2024)]{ConsoliniLocatelli2024}
+Consolini, L., \& Locatelli, M. (2024).
+Is time-optimal speed planning under jerk constraints a convex problem?
+\textit{Automatica}, 169, 111864.
+
+\bibitem[Consolini et~al.(2020)]{Consolini2020}
+Consolini, L., Laurini, M., Locatelli, M., \& Minari, A. (2020).
+A solution of the minimum-time speed planning problem based on lattice theory.
+\textit{Journal of the Franklin Institute}, 357(12), 7617--7637.
+
+\bibitem[Consolini et~al.(2026)]{Consolini2026}
+Consolini, L., Laurini, M., \& Locatelli, M. (2026).
+A convex reformulation for speed planning of a vehicle under the travel time and energy consumption objectives.
+\textit{Automatica}, 185, 112811.
+
+\bibitem[Consolini et~al.(2022)]{Consolini2022}
+Consolini, L., Locatelli, M., \& Minari, A. (2022).
+A sequential algorithm for jerk limited speed planning.
+\textit{IEEE Transactions on Automation Science and Engineering}, 19(4), 3192--3209.
+
+\bibitem[de~Moura \& Ullrich(2021)]{deMoura2021}
+de~Moura, L., \& Ullrich, S. (2021).
+The Lean 4 theorem prover and programming language.
+In \textit{Automated Deduction -- CADE 28}, LNCS 12699 (pp. 625--635). Springer.
+
+\bibitem[Diamond \& Boyd(2016)]{Diamond2016}
+Diamond, S., \& Boyd, S. (2016).
+CVXPY: A Python-embedded modeling language for convex optimization.
+\textit{Journal of Machine Learning Research}, 17(83), 1--5.
+
+\bibitem[Goulart \& Chen(2024)]{Goulart2024}
+Goulart, P.~J., \& Chen, Y. (2024).
+Clarabel: An interior-point solver for conic programs with quadratic objectives.
+arXiv:2405.12762.
+
+\bibitem[He(2026)]{He2026}
+He, Z. (2026).
+Strict and unbounded gaps in a feasible speed-planning relaxation.
+Preprint, Zenodo, doi:10.5281/zenodo.25058665.
+
+\bibitem[Lipp \& Boyd(2014)]{LippBoyd2014}
+Lipp, T., \& Boyd, S. (2014).
+Minimum-time speed optimisation over a fixed path.
+\textit{International Journal of Control}, 87(6), 1297--1311.
+
+\bibitem[Pham \& Pham(2018)]{PhamPham2018}
+Pham, H., \& Pham, Q.-C. (2018).
+A new approach to time-optimal path parameterization based on reachability analysis.
+\textit{IEEE Transactions on Robotics}, 34(3), 645--659.
+
+\bibitem[Shin \& McKay(1985)]{Shin1985}
+Shin, K.~G., \& McKay, N.~D. (1985).
+Minimum-time control of robotic manipulators with geometric path constraints.
+\textit{IEEE Transactions on Automatic Control}, 30(6), 531--541.
+
+\bibitem[Verscheure et~al.(2009)]{Verscheure2009}
+Verscheure, D., Demeulenaere, B., Swevers, J., De~Schutter, J., \& Diehl, M. (2009).
+Time-optimal path tracking for robots: a convex optimization approach.
+\textit{IEEE Transactions on Automatic Control}, 54(10), 2318--2327.
+
+\end{thebibliography}
+
+\end{document}
